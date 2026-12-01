@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -31,6 +32,17 @@ class Settings(BaseSettings):
 
     # Database (SQLite local default; PostgreSQL supported via DATABASE_URL)
     database_url: str = f"sqlite:///{(BASE_DIR / 'data' / 'jobpilot.db').as_posix()}"
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        """Convert postgres:// or postgresql:// PaaS URLs to SQLAlchemy psycopg3 dialect."""
+        if isinstance(value, str):
+            if value.startswith("postgres://"):
+                return "postgresql+psycopg://" + value[len("postgres://") :]
+            if value.startswith("postgresql://"):
+                return "postgresql+psycopg://" + value[len("postgresql://") :]
+        return value
 
     # Storage
     storage_dir: Path = BASE_DIR / "storage"
