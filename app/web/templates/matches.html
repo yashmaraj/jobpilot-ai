@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}AI Match Results — JobPilot AI{% endblock %}
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">AI Job Match Results</h1>
+    <p class="text-sm text-slate-500 mt-1">Vacancies evaluated on skills, experience, education, location, work mode, and semantic fit.</p>
+  </div>
+  <form method="post" action="/matches/run" class="flex items-center gap-2">
+    {% if resumes %}
+    <select name="resume_id" class="px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white">
+      {% for r in resumes %}
+      <option value="{{ r.id }}" {% if r.is_primary %}selected{% endif %}>{{ r.title }}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
+    <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">
+      Score & Rank Jobs
+    </button>
+  </form>
+</div>
+
+{% if message %}
+<div class="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">{{ message }}</div>
+{% endif %}
+{% if error %}
+<div class="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">{{ error }}</div>
+{% endif %}
+
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs text-slate-500">Excellent Match</div>
+    <div class="text-2xl font-bold text-emerald-600 mt-1">{{ counts.excellent }}</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs text-slate-500">Good Match</div>
+    <div class="text-2xl font-bold text-indigo-600 mt-1">{{ counts.good }}</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs text-slate-500">Partial Match</div>
+    <div class="text-2xl font-bold text-amber-600 mt-1">{{ counts.partial }}</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs text-slate-500">Not Suitable</div>
+    <div class="text-2xl font-bold text-slate-500 mt-1">{{ counts.not_suitable }}</div>
+  </div>
+</div>
+
+{% if matches %}
+<div class="space-y-4">
+  {% for m, job in matches %}
+  <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-base font-semibold text-slate-900">{{ job.job_title }}</h2>
+          <span class="text-sm text-slate-600">at {{ job.company_name }}</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold
+            {% if m.match_category == 'Excellent Match' %}bg-emerald-100 text-emerald-800
+            {% elif m.match_category == 'Good Match' %}bg-indigo-100 text-indigo-800
+            {% elif m.match_category == 'Partial Match' %}bg-amber-100 text-amber-800
+            {% else %}bg-slate-200 text-slate-700{% endif %}">
+            {{ m.match_category }}
+          </span>
+        </div>
+        <div class="text-xs text-slate-500 mt-1">
+          {{ job.location }} · <span class="capitalize">{{ job.work_mode }}</span> · Source: {{ job.portal_key }}
+        </div>
+      </div>
+      <div class="flex items-center gap-4 shrink-0">
+        <div class="text-right">
+          <div class="text-2xl font-bold text-slate-900">{{ m.match_score|round(0)|int }}<span class="text-sm font-normal text-slate-400">/100</span></div>
+          <div class="text-[11px] {% if m.eligibility_passed %}text-emerald-600{% else %}text-red-600{% endif %} font-medium">
+            {% if m.eligibility_passed %}Eligible{% else %}Eligibility Mismatch{% endif %}
+          </div>
+        </div>
+        <a href="{{ job.apply_url }}" target="_blank" class="px-3.5 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-medium">
+          View Job
+        </a>
+      </div>
+    </div>
+
+    <div class="mt-3 pt-3 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+      <div>
+        <div class="font-semibold text-slate-700 mb-1">Match Reasons:</div>
+        <ul class="list-disc list-inside text-slate-600 space-y-0.5">
+          {% for reason in m.match_reasons_json or [] %}
+          <li>{{ reason }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div>
+        <div class="font-semibold text-slate-700 mb-1">Score Breakdown:</div>
+        <div class="flex flex-wrap gap-1.5">
+          {% for k, v in (m.score_breakdown_json or {}).items() %}
+          <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">{{ k.replace('_', ' ')|title }}: {{ v }}%</span>
+          {% endfor %}
+        </div>
+        {% if m.missing_skills_json %}
+        <div class="mt-2 text-amber-700">Missing Skills: {{ m.missing_skills_json|join(', ') }}</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+  No match results yet. Run <a href="/search" class="text-indigo-600 font-medium hover:underline">Job Discovery</a> first, then click <strong>Score & Rank Jobs</strong>.
+</div>
+{% endif %}
+{% endblock %}

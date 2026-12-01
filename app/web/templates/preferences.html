@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}3-Question Preferences — JobPilot AI{% endblock %}
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Initial Setup: 3 Main Questions</h1>
+    <p class="text-sm text-slate-500 mt-1">Configure your target locations & work modes, preferred job roles, and search duration.</p>
+  </div>
+  <div>
+    {% if pref.setup_completed %}
+    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-semibold">
+      Setup Complete · Ready for Job Search
+    </span>
+    {% else %}
+    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">
+      Complete all 3 questions to start
+    </span>
+    {% endif %}
+  </div>
+</div>
+
+{% if message %}
+<div class="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">{{ message }}</div>
+{% endif %}
+{% if error %}
+<div class="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">{{ error }}</div>
+{% endif %}
+
+<div class="space-y-6">
+  <!-- Question 1: Preferred Work Locations and Work Modes -->
+  <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+    <div class="mb-4">
+      <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600">Question 1 of 3</span>
+      <h2 class="text-lg font-semibold text-slate-900 mt-0.5">Where would you like to work, and which work modes do you prefer?</h2>
+      <p class="text-xs text-slate-500 mt-1">Add multiple cities, states, countries, or remote regions with separate work modes for each (e.g., Chennai – Hybrid & On-site; Bangalore – Remote only).</p>
+    </div>
+
+    <form method="post" action="/preferences/locations/add" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end mb-5 pb-5 border-b border-slate-100">
+      <div class="md:col-span-4">
+        <label class="block text-xs font-medium text-slate-600 mb-1">City / Region / Country</label>
+        <input type="text" name="city_or_region" required placeholder="e.g. Chennai or Anywhere in India" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+      </div>
+      <div class="md:col-span-2">
+        <label class="block text-xs font-medium text-slate-600 mb-1">Country (optional)</label>
+        <input type="text" name="country" placeholder="e.g. India" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+      </div>
+      <div class="md:col-span-4">
+        <label class="block text-xs font-medium text-slate-600 mb-1.5">Work Modes for This Location</label>
+        <div class="flex flex-wrap gap-3 text-xs text-slate-700">
+          <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="work_modes" value="remote" class="rounded border-slate-300" /> Remote</label>
+          <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="work_modes" value="hybrid" checked class="rounded border-slate-300" /> Hybrid</label>
+          <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="work_modes" value="onsite" class="rounded border-slate-300" /> On-site</label>
+        </div>
+      </div>
+      <div class="md:col-span-2">
+        <button type="submit" class="w-full px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium">
+          Add Location
+        </button>
+      </div>
+    </form>
+
+    {% if locations %}
+    <div class="space-y-2.5">
+      {% for loc in locations %}
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+        <div>
+          <span class="font-medium text-sm text-slate-900">{{ loc.city_or_region }}</span>
+          {% if loc.country %}<span class="text-xs text-slate-500">({{ loc.country }})</span>{% endif %}
+          <div class="flex flex-wrap gap-1.5 mt-1.5">
+            {% for m in loc.work_modes_json or [] %}
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-700 capitalize">{{ m }}</span>
+            {% endfor %}
+          </div>
+        </div>
+        <form method="post" action="/preferences/locations/{{ loc.id }}/delete">
+          <button type="submit" class="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-medium">
+            Remove
+          </button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-xs text-slate-500">No work locations added yet.</p>
+    {% endif %}
+  </section>
+
+  <!-- Question 2: Preferred Job Roles -->
+  <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+    <div class="mb-4">
+      <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600">Question 2 of 3</span>
+      <h2 class="text-lg font-semibold text-slate-900 mt-0.5">Which job roles are you interested in?</h2>
+      <p class="text-xs text-slate-500 mt-1">Select from AI-suggested roles matching your resume, add custom roles, and prioritize your top targets.</p>
+    </div>
+
+    <div class="mb-4">
+      <div class="text-xs font-medium text-slate-600 mb-2">AI-Suggested Roles Based on Your Resume:</div>
+      <div class="flex flex-wrap gap-2">
+        {% for suggestion in ai_suggested_roles %}
+        <form method="post" action="/preferences/roles/add" class="inline">
+          <input type="hidden" name="role_title" value="{{ suggestion }}" />
+          <input type="hidden" name="is_ai_suggested" value="true" />
+          <button type="submit" class="px-3 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-medium border border-indigo-200">
+            + {{ suggestion }}
+          </button>
+        </form>
+        {% endfor %}
+      </div>
+    </div>
+
+    <form method="post" action="/preferences/roles/add" class="flex flex-col sm:flex-row gap-3 mb-5 pb-5 border-b border-slate-100">
+      <input type="hidden" name="is_ai_suggested" value="false" />
+      <input type="text" name="role_title" required placeholder="Add a custom role (e.g. Applied AI Engineer)" class="flex-1 px-3.5 py-2 rounded-lg border border-slate-300 text-sm" />
+      <input type="number" name="priority_rank" min="1" max="50" placeholder="Priority (1=top)" class="w-36 px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+      <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium">
+        Add Role
+      </button>
+    </form>
+
+    {% if roles %}
+    <div class="space-y-2">
+      {% for role in roles %}
+      <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+        <div class="flex items-center gap-2.5">
+          <span class="w-6 h-6 rounded-full bg-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center">{{ role.priority_rank }}</span>
+          <span class="text-sm font-medium text-slate-900">{{ role.role_title }}</span>
+          {% if role.is_ai_suggested %}
+          <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[11px] font-medium">AI Suggested</span>
+          {% endif %}
+        </div>
+        <form method="post" action="/preferences/roles/{{ role.id }}/delete">
+          <button type="submit" class="px-3 py-1 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-medium">
+            Remove
+          </button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-xs text-slate-500">Click an AI-suggested role above or add a custom role.</p>
+    {% endif %}
+  </section>
+
+  <!-- Question 3: Job Search Duration -->
+  <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+    <div class="mb-4">
+      <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600">Question 3 of 3</span>
+      <h2 class="text-lg font-semibold text-slate-900 mt-0.5">How far back should I search for job vacancies?</h2>
+      <p class="text-xs text-slate-500 mt-1">Only active vacancies posted within the selected window are searched; expired or closed jobs are skipped.</p>
+    </div>
+
+    <form method="post" action="/preferences/duration" class="flex flex-col sm:flex-row sm:items-center gap-4">
+      <label class="flex items-center gap-2.5 p-3.5 rounded-xl border border-slate-300 cursor-pointer hover:bg-slate-50">
+        <input type="radio" name="search_duration_days" value="7" {% if pref.search_duration_days == 7 %}checked{% endif %} />
+        <div>
+          <div class="text-sm font-semibold text-slate-900">Last 1 Week</div>
+          <div class="text-xs text-slate-500">Fresh active roles posted in the last 7 days</div>
+        </div>
+      </label>
+      <label class="flex items-center gap-2.5 p-3.5 rounded-xl border border-slate-300 cursor-pointer hover:bg-slate-50">
+        <input type="radio" name="search_duration_days" value="14" {% if pref.search_duration_days == 14 %}checked{% endif %} />
+        <div>
+          <div class="text-sm font-semibold text-slate-900">Last 2 Weeks</div>
+          <div class="text-xs text-slate-500">Active roles posted in the last 14 days</div>
+        </div>
+      </label>
+      <button type="submit" class="px-5 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium">
+        Save Search Window
+      </button>
+    </form>
+  </section>
+</div>
+{% endblock %}

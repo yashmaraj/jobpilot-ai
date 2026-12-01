@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}AI & Automation Settings — JobPilot AI{% endblock %}
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-slate-900">AI Provider & Automation Settings</h1>
+  <p class="text-sm text-slate-500 mt-1">Choose local Ollama (free), your optional Gemini Pro API key (encrypted at rest), or deterministic NLP fallback.</p>
+</div>
+
+{% if message %}
+<div class="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">{{ message }}</div>
+{% endif %}
+
+<form method="post" action="/settings" class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm max-w-2xl space-y-5">
+  <div>
+    <label class="block text-sm font-medium text-slate-700 mb-1">Active AI Provider</label>
+    <select name="llm_provider" class="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm bg-white">
+      <option value="ollama" {% if settings_row.llm_provider == 'ollama' %}selected{% endif %}>Ollama (Local Free Open-Source LLM)</option>
+      <option value="gemini" {% if settings_row.llm_provider == 'gemini' %}selected{% endif %}>Google Gemini API (Pro / Flash)</option>
+      <option value="rule_only" {% if settings_row.llm_provider == 'rule_only' %}selected{% endif %}>Offline Deterministic NLP Only</option>
+    </select>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <div>
+      <label class="block text-xs font-medium text-slate-600 mb-1">Ollama Base URL</label>
+      <input type="text" name="ollama_base_url" value="{{ settings_row.ollama_base_url }}" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-slate-600 mb-1">Ollama Model</label>
+      <input type="text" name="ollama_model" value="{{ settings_row.ollama_model }}" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <div>
+      <label class="block text-xs font-medium text-slate-600 mb-1">Gemini Model</label>
+      <input type="text" name="gemini_model" value="{{ settings_row.gemini_model }}" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-slate-600 mb-1">
+        Gemini API Key {% if has_gemini_key %}<span class="text-emerald-600">(Configured)</span>{% endif %}
+      </label>
+      <input type="password" name="gemini_api_key" placeholder="Leave blank to keep existing key" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+    <div>
+      <label class="block text-xs font-medium text-slate-600 mb-1">Minimum Match Score to Auto-Apply (0–100)</label>
+      <input type="number" min="0" max="100" name="min_match_score_to_apply" value="{{ settings_row.min_match_score_to_apply }}" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-slate-600 mb-1">Max Applications Per Day</label>
+      <input type="number" min="1" max="100" name="max_applications_per_day" value="{{ settings_row.max_applications_per_day }}" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+    </div>
+  </div>
+
+  <div class="flex flex-col sm:flex-row gap-4 text-sm text-slate-700">
+    <label class="inline-flex items-center gap-2">
+      <input type="checkbox" name="require_approval_before_submit" value="true" {% if settings_row.require_approval_before_submit %}checked{% endif %} class="rounded border-slate-300" />
+      Require manual approval before final submit
+    </label>
+    <label class="inline-flex items-center gap-2">
+      <input type="checkbox" name="auto_submit_enabled" value="true" {% if settings_row.auto_submit_enabled %}checked{% endif %} class="rounded border-slate-300" />
+      Enable automatic submission where permitted
+    </label>
+  </div>
+
+  <button type="submit" class="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium">
+    Save Settings
+  </button>
+</form>
+{% endblock %}

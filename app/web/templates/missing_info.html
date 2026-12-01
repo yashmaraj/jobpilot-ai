@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Missing Information Center — JobPilot AI{% endblock %}
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-slate-900">Missing Information Assistant</h1>
+  <p class="text-sm text-slate-500 mt-1">Applications pause automatically when required screening questions aren't in your resume. Answer once and reuse securely.</p>
+</div>
+
+{% if message %}
+<div class="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">{{ message }}</div>
+{% endif %}
+{% if error %}
+<div class="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">{{ error }}</div>
+{% endif %}
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <div class="lg:col-span-2 space-y-4">
+    <h2 class="text-base font-semibold text-slate-900">Pending Questions ({{ pending_requests|length }})</h2>
+    {% if pending_requests %}
+      {% for req, app in pending_requests %}
+      <form method="post" action="/missing-info/{{ req.id }}/answer" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-sm font-semibold text-slate-900">{{ req.question_text }}</div>
+            <div class="text-xs text-slate-500">{{ app.company_name }} · {{ app.job_title }}</div>
+          </div>
+          {% if req.is_sensitive %}
+          <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-medium">Sensitive · Explicit Consent</span>
+          {% endif %}
+        </div>
+        <p class="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg">Why needed: {{ req.reason_needed }}</p>
+        <div>
+          {% if req.options_json %}
+          <select name="answer" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white">
+            {% for opt in req.options_json %}<option value="{{ opt }}">{{ opt }}</option>{% endfor %}
+          </select>
+          {% else %}
+          <input type="text" name="answer" required placeholder="Enter your verified answer..." class="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm" />
+          {% endif %}
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+          <label class="inline-flex items-center gap-2 text-xs text-slate-700">
+            <input type="checkbox" name="save_to_profile" value="true" checked class="rounded border-slate-300" />
+            Save encrypted answer to my profile for future applications
+          </label>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+            Save Answer & Resume
+          </button>
+        </div>
+      </form>
+      {% endfor %}
+    {% else %}
+      <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+        No unanswered application questions right now.
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm h-fit">
+    <h2 class="text-base font-semibold text-slate-900 mb-3">Saved Verified Answers ({{ saved_answers|length }})</h2>
+    <p class="text-xs text-slate-500 mb-3">Stored encrypted at rest and reused automatically when forms ask the same question.</p>
+    {% if saved_answers %}
+    <div class="space-y-2.5 text-xs">
+      {% for ans in saved_answers %}
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-2">
+        <div>
+          <div class="font-semibold text-slate-800">{{ ans.question_text }}</div>
+          <div class="text-slate-600 mt-0.5">{{ ans.answer_value }}</div>
+        </div>
+        <form method="post" action="/missing-info/answers/{{ ans.id }}/delete">
+          <button type="submit" class="text-red-600 hover:underline">Delete</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-xs text-slate-500">No saved answers yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

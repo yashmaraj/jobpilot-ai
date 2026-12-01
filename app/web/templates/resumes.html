@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Resumes — JobPilot AI{% endblock %}
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Resume Management</h1>
+    <p class="text-sm text-slate-500 mt-1">Upload PDF or DOCX resumes, manage multiple profiles, and choose which resume to apply with.</p>
+  </div>
+</div>
+
+{% if message %}
+<div class="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">{{ message }}</div>
+{% endif %}
+{% if error %}
+<div class="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">{{ error }}</div>
+{% endif %}
+
+<div class="bg-white rounded-2xl border border-slate-200 p-6 mb-6 shadow-sm">
+  <h2 class="text-base font-semibold text-slate-900 mb-4">Upload New Resume (PDF or DOCX)</h2>
+  <form method="post" action="/resumes/upload" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+    <div class="md:col-span-1">
+      <label class="block text-xs font-medium text-slate-600 mb-1">Resume Label</label>
+      <input type="text" name="title" placeholder="e.g. AI/ML Engineer CV" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+    </div>
+    <div class="md:col-span-2">
+      <label class="block text-xs font-medium text-slate-600 mb-1">Resume File (.pdf or .docx)</label>
+      <input type="file" name="file" accept=".pdf,.docx" required class="w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+    </div>
+    <div class="flex items-center justify-between gap-3">
+      <label class="inline-flex items-center gap-2 text-xs text-slate-700">
+        <input type="checkbox" name="is_primary" value="true" class="rounded border-slate-300" />
+        Primary
+      </label>
+      <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium">
+        Upload Resume
+      </button>
+    </div>
+  </form>
+</div>
+
+<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-8">
+  <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+    <h2 class="text-base font-semibold text-slate-900">Your Uploaded Resumes ({{ resumes|length }})</h2>
+  </div>
+  {% if resumes %}
+  <div class="divide-y divide-slate-200">
+    {% for r in resumes %}
+    <div class="p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2.5">
+          <span class="font-semibold text-slate-900">{{ r.title }}</span>
+          <span class="px-2 py-0.5 text-xs rounded-full uppercase bg-slate-100 text-slate-700 font-medium">{{ r.file_type }}</span>
+          {% if r.is_primary %}
+          <span class="px-2 py-0.5 text-xs rounded-full bg-indigo-100 text-indigo-700 font-medium">Primary</span>
+          {% endif %}
+        </div>
+        <div class="text-xs text-slate-500">
+          File: {{ r.original_filename }} · {{ (r.file_size_bytes / 1024)|round(1) }} KB · Extracted {{ (r.raw_text or '')|length }} chars
+        </div>
+        {% if r.raw_text %}
+        <p class="text-xs text-slate-600 bg-slate-50 rounded-lg p-2.5 mt-2 line-clamp-2 font-mono">{{ r.raw_text[:280] }}</p>
+        {% endif %}
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        {% if not r.is_primary %}
+        <form method="post" action="/resumes/{{ r.id }}/primary">
+          <button type="submit" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-medium">
+            Set Primary
+          </button>
+        </form>
+        {% endif %}
+        <form method="post" action="/resumes/{{ r.id }}/delete" onsubmit="return confirm('Delete this resume?');">
+          <button type="submit" class="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-medium">
+            Delete
+          </button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="p-10 text-center text-sm text-slate-500">
+    No resumes uploaded yet. Upload your PDF or DOCX resume above to get started.
+  </div>
+  {% endif %}
+</div>
+
+<div class="bg-white rounded-2xl border border-red-200 p-6">
+  <h3 class="text-sm font-semibold text-red-700">Privacy & Account Control</h3>
+  <p class="text-xs text-slate-600 mt-1 mb-3">Permanently delete your account, all uploaded resumes, and all application history.</p>
+  <form method="post" action="/account/delete" onsubmit="return confirm('Permanently delete your account and all data? This cannot be undone.');">
+    <button type="submit" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-medium">
+      Delete My Account
+    </button>
+  </form>
+</div>
+{% endblock %}
