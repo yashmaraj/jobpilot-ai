@@ -8,44 +8,44 @@
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen">
   {% if current_user %}
-  <div class="min-h-screen flex">
-    <aside class="w-64 bg-slate-900 text-slate-100 flex flex-col justify-between p-5 shrink-0">
+  <div class="min-h-screen flex flex-col md:flex-row">
+    <aside class="w-full md:w-64 bg-slate-900 text-slate-100 flex flex-col justify-between p-5 shrink-0">
       <div>
-        <div class="flex items-center gap-2.5 mb-8">
+        <div class="flex items-center gap-2.5 mb-7">
           <div class="w-9 h-9 rounded-lg bg-indigo-500 flex items-center justify-center font-bold text-white">JP</div>
           <div>
             <div class="font-semibold text-base leading-tight">JobPilot AI</div>
-            <div class="text-xs text-slate-400">Autonomous Career Agent</div>
+            <div class="text-xs text-slate-400">Job Search & Auto Apply</div>
           </div>
         </div>
-        <nav class="space-y-1 text-sm">
-          <a href="/dashboard" class="block px-3 py-2 rounded-lg {% if active_page == 'dashboard' %}bg-indigo-600 text-white{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
-            Application Dashboard
+        <nav class="grid grid-cols-2 md:grid-cols-1 gap-1 text-sm">
+          <a href="/dashboard" class="block px-3 py-2 rounded-lg {% if active_page == 'dashboard' %}bg-indigo-600 text-white font-medium{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
+            Dashboard
           </a>
-          <a href="/resumes" class="block px-3 py-2 rounded-lg {% if active_page == 'resumes' %}bg-indigo-600 text-white{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
-            Resumes & Uploads
+          <a href="/resumes" class="block px-3 py-2 rounded-lg {% if active_page == 'resumes' %}bg-indigo-600 text-white font-medium{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
+            Resume Upload
           </a>
-          <a href="/profile" class="block px-3 py-2 rounded-lg {% if active_page == 'profile' %}bg-indigo-600 text-white{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
+          <a href="/profile" class="block px-3 py-2 rounded-lg {% if active_page == 'profile' %}bg-indigo-600 text-white font-medium{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
             Candidate Profile
           </a>
-          <a href="/preferences" class="block px-3 py-2 rounded-lg {% if active_page == 'preferences' %}bg-indigo-600 text-white{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
-            3-Step Preferences
+          <a href="/preferences" class="block px-3 py-2 rounded-lg {% if active_page == 'preferences' %}bg-indigo-600 text-white font-medium{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
+            Job Preferences
           </a>
-          <a href="/search" class="block px-3 py-2 rounded-lg {% if active_page == 'search' %}bg-indigo-600 text-white{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
-            Job Search & Portals
+          <a href="/search" class="block px-3 py-2 rounded-lg {% if active_page == 'search' %}bg-indigo-600 text-white font-medium{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
+            Job Search
           </a>
-          <a href="/matches" class="block px-3 py-2 rounded-lg {% if active_page == 'matches' %}bg-indigo-600 text-white{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
-            AI Match Results
+          <a href="/auto-apply" class="block px-3 py-2 rounded-lg {% if active_page == 'auto_apply' %}bg-indigo-600 text-white font-medium{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
+            Auto Apply
           </a>
-          <a href="/missing-info" class="block px-3 py-2 rounded-lg {% if active_page == 'missing_info' %}bg-indigo-600 text-white{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
-            Missing Info Center
+          <a href="/tracker" class="block px-3 py-2 rounded-lg {% if active_page == 'tracker' %}bg-indigo-600 text-white font-medium{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
+            Application Tracker
           </a>
-          <a href="/settings" class="block px-3 py-2 rounded-lg {% if active_page == 'settings' %}bg-indigo-600 text-white{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
-            AI & Automation Settings
+          <a href="/settings" class="block px-3 py-2 rounded-lg {% if active_page == 'settings' %}bg-indigo-600 text-white font-medium{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
+            Settings
           </a>
         </nav>
       </div>
-      <div class="pt-4 border-t border-slate-800 text-xs space-y-2">
+      <div class="pt-4 mt-4 border-t border-slate-800 text-xs space-y-2">
         <div class="text-slate-300 font-medium truncate">{{ current_user.full_name }}</div>
         <div class="text-slate-400 truncate">{{ current_user.email }}</div>
         <form action="/logout" method="post" class="pt-1">
@@ -55,7 +55,7 @@
         </form>
       </div>
     </aside>
-    <main class="flex-1 p-6 md:p-8 max-w-7xl overflow-x-hidden">
+    <main class="flex-1 p-5 md:p-8 max-w-7xl overflow-x-hidden">
       {% block content %}{% endblock %}
     </main>
   </div>

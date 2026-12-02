@@ -1,4 +1,4 @@
-"""Dashboard overview metrics, aggregations, and filterable Application History service."""
+"""Dashboard overview metrics, breakdowns, activity stream, and Application Tracker queries."""
 
 from collections import Counter
 from datetime import datetime, timezone
@@ -6,9 +6,15 @@ from datetime import datetime, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.enums import ApplicationStatus, MatchCategory
-from app.models.job import Application, DiscoveredJob, JobMatch, SearchRun
+from app.core.enums import (
+    ApplicationStatus,
+    MatchCategory,
+    SUCCESSFUL_APPLIED_STATUSES,
+    to_tracker_status,
+)
+from app.models.job import Application, AutoApplyBatch, DiscoveredJob, JobMatch, SearchRun
 from app.models.resume import Resume
+from app.models.user import ActivityLog
 
 
 def get_dashboard_overview(db: Session, *, user_id: str) -> dict:
@@ -41,6 +47,9 @@ def get_dashboard_overview(db: Session, *, user_id: str) -> dict:
         ApplicationStatus.MATCHED.value,
         ApplicationStatus.READY_TO_APPLY.value,
         ApplicationStatus.AWAITING_USER_APPROVAL.value,
+        ApplicationStatus.PENDING.value,
+        ApplicationStatus.IN_PROGRESS.value,
+        ApplicationStatus.REQUIRES_MANUAL_ACTION.value,
     }
 
     by_location = dict(Counter(j.location for j in jobs if j.location).most_common(10))
@@ -48,24 +57,58 @@ def get_dashboard_overview(db: Session, *, user_id: str) -> dict:
     by_role = dict(Counter(j.job_title for j in jobs if j.job_title).most_common(10))
     by_portal = dict(Counter(j.portal_key for j in jobs if j.portal_key))
 
+    submitted_count = sum(1 for a in apps if a.status in SUCCESSFUL_APPLIED_STATUSES)
+    already_applied_jobs = sum(1 for j in jobs if j.duplicate_status == "already_applied")
+    selected_jobs = sum(1 for j in jobs if j.selected_for_apply and j.duplicate_status != "already_applied")
+    interviews = sum(
+        1 for a in apps if a.status in {ApplicationStatus.INTERVIEW.value, ApplicationStatus.SHORTLISTED.value}
+    )
+    offers_received = sum(1 for a in apps if a.status == ApplicationStatus.OFFER_RECEIVED.value)
+
+    latest_batch = db.scalar(
+        select(AutoApplyBatch)
+        .where(AutoApplyBatch.user_id == user_id)
+        .order_by(AutoApplyBatch.started_at.desc())
+    )
+    recent_activities = list(
+        db.scalars(
+            select(ActivityLog)
+            .where(ActivityLog.user_id == user_id)
+            .order_by(ActivityLog.timestamp.desc())
+            .limit(10)
+        ).all()
+    )
+
     return {
         "total_jobs_discovered": len(jobs),
         "total_matching_jobs": int(eligible_match_count),
-        "total_applications_submitted": sum(
-            1 for a in apps if a.status == ApplicationStatus.SUBMITTED.value
-        ),
+        "already_applied_jobs": already_applied_jobs,
+        "selected_jobs": selected_jobs,
+        "total_applications_submitted": submitted_count,
         "applications_pending": sum(1 for a in apps if a.status in pending_statuses),
         "applications_requiring_input": sum(
-            1 for a in apps if a.status == ApplicationStatus.MISSING_INFORMATION.value
+            1
+            for a in apps
+            if a.status
+            in {
+                ApplicationStatus.MISSING_INFORMATION.value,
+                ApplicationStatus.REQUIRES_MANUAL_ACTION.value,
+            }
         ),
         "applications_failed": sum(
-            1 for a in apps if a.status == ApplicationStatus.SUBMISSION_FAILED.value
+            1
+            for a in apps
+            if a.status in {ApplicationStatus.SUBMISSION_FAILED.value, ApplicationStatus.FAILED.value}
         ),
+        "interviews": interviews,
+        "offers_received": offers_received,
         "duplicate_jobs_skipped": int(duplicates_skipped),
         "jobs_by_location": by_location,
         "jobs_by_work_mode": by_work_mode,
         "jobs_by_role": by_role,
         "jobs_by_portal": by_portal,
+        "latest_batch": latest_batch,
+        "recent_activities": recent_activities,
     }
 
 
@@ -81,8 +124,10 @@ def list_application_history(
     min_score: float | None = None,
     date_from: datetime | None = None,
     date_to: datetime | None = None,
+    only_already_applied: bool = False,
+    sort_dir: str = "desc",
 ) -> list[tuple[Application, str | None]]:
-    """Filterable Application History joined with Resume title."""
+    """Filterable & sortable Application Tracker query joined with Resume title."""
     stmt = (
         select(Application, Resume.title)
         .outerjoin(Resume, Application.resume_id == Resume.id)
@@ -96,8 +141,6 @@ def list_application_history(
         stmt = stmt.where(Application.location.ilike(f"%{location.strip()}%"))
     if portal:
         stmt = stmt.where(Application.portal_key == portal.strip())
-    if status:
-        stmt = stmt.where(Application.status == status.strip())
     if min_score is not None:
         stmt = stmt.where(Application.match_score >= min_score)
     if date_from is not None:
@@ -106,6 +149,23 @@ def list_application_history(
     if date_to is not None:
         dt = date_to if date_to.tzinfo else date_to.replace(tzinfo=timezone.utc)
         stmt = stmt.where(Application.created_at <= dt)
+    if only_already_applied:
+        stmt = stmt.where(
+            Application.status.in_(list(SUCCESSFUL_APPLIED_STATUSES | {ApplicationStatus.ALREADY_APPLIED.value}))
+        )
 
-    stmt = stmt.order_by(Application.updated_at.desc())
-    return list(db.execute(stmt).all())
+    order_col = Application.applied_at if sort_dir in {"applied_asc", "applied_desc"} else Application.updated_at
+    if sort_dir in {"asc", "applied_asc"}:
+        stmt = stmt.order_by(order_col.asc())
+    else:
+        stmt = stmt.order_by(order_col.desc())
+
+    rows = list(db.execute(stmt).all())
+    if status:
+        target = status.strip()
+        rows = [
+            (app, title)
+            for app, title in rows
+            if app.status == target or to_tracker_status(app.status) == target
+        ]
+    return rows

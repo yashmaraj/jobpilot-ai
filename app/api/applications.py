@@ -1,4 +1,4 @@
-"""Applications, Missing Info Assistant, 1-Button Workflow, and Dashboard REST endpoints."""
+"""Applications, sequential Auto Apply, Missing Info, Tracker, Dashboard, and Backup REST endpoints."""
 
 from datetime import datetime
 
@@ -7,22 +7,37 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.database import get_db
-from app.models.job import Application
+from app.core.enums import to_tracker_status
+from app.models.job import Application, AutoApplyBatch
 from app.models.user import User
 from app.schemas.application import (
     ApplicationResponse,
     ApplicationStatusUpdateRequest,
+    AutoApplyBatchResponse,
+    AutoApplyControlRequest,
+    AutoApplyStartRequest,
     DashboardOverviewResponse,
     MissingInfoAnswerRequest,
     MissingInfoRequestResponse,
     SavedCandidateAnswerResponse,
+    UserSettingsUpdateRequest,
     WorkflowStartRequest,
     WorkflowStartResponse,
 )
 from app.services.application_service import (
     approve_and_submit_application,
+    control_auto_apply_batch,
+    get_auto_apply_queue_summary,
+    retry_failed_applications,
     run_full_ai_workflow,
+    start_sequential_auto_apply_batch,
     update_application_status,
+)
+from app.services.backup_service import (
+    export_user_backup_bundle,
+    get_or_create_user_settings,
+    restore_user_backup_bundle,
+    update_user_settings,
 )
 from app.services.dashboard_service import get_dashboard_overview, list_application_history
 from app.services.missing_info_service import (
@@ -32,7 +47,7 @@ from app.services.missing_info_service import (
     list_saved_answers,
 )
 
-router = APIRouter(tags=["Applications, Assistant & Dashboard"])
+router = APIRouter(tags=["Applications, Auto Apply & Tracker"])
 
 
 def _to_app_resp(a: Application, resume_title: str | None = None) -> ApplicationResponse:
@@ -50,13 +65,32 @@ def _to_app_resp(a: Application, resume_title: str | None = None) -> Application
         vacancy_posted_at=a.vacancy_posted_at,
         applied_at=a.applied_at,
         status=a.status,
+        tracker_status=to_tracker_status(a.status),
         automation_mode=a.automation_mode,
         job_url=a.job_url,
         apply_url=a.apply_url,
         confirmation_reference=a.confirmation_reference,
         error_message=a.error_message,
+        notes=a.notes,
         submission_log=a.submission_log_json or [],
         updated_at=a.updated_at,
+    )
+
+
+def _to_batch_resp(b: AutoApplyBatch) -> AutoApplyBatchResponse:
+    return AutoApplyBatchResponse(
+        id=b.id,
+        status=b.status,
+        total_selected=b.total_selected,
+        completed_count=b.completed_count,
+        failed_count=b.failed_count,
+        requires_input_count=b.requires_input_count,
+        skipped_count=b.skipped_count,
+        current_job_id=b.current_job_id,
+        current_job_label=b.current_job_label,
+        started_at=b.started_at,
+        updated_at=b.updated_at,
+        completed_at=b.completed_at,
     )
 
 
@@ -80,7 +114,77 @@ def dashboard_overview(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> DashboardOverviewResponse:
-    return DashboardOverviewResponse(**get_dashboard_overview(db, user_id=current_user.id))
+    data = get_dashboard_overview(db, user_id=current_user.id)
+    data.pop("latest_batch", None)
+    data.pop("recent_activities", None)
+    return DashboardOverviewResponse(**data)
+
+
+@router.get("/auto-apply/queue")
+def get_auto_apply_queue(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    q = get_auto_apply_queue_summary(db, user_id=current_user.id)
+    batch = q["latest_batch"]
+    return {
+        "total_jobs_found": q["total_jobs_found"],
+        "selected_jobs": q["selected_jobs"],
+        "eligible_jobs": q["eligible_jobs"],
+        "already_applied_jobs": q["already_applied_jobs"],
+        "pending_applications": q["pending_applications"],
+        "latest_batch": _to_batch_resp(batch).model_dump() if batch else None,
+        "selected_job_ids": [j.id for j in q["selected_job_list"]],
+    }
+
+
+@router.post("/auto-apply/start", response_model=AutoApplyBatchResponse)
+def start_auto_apply(
+    payload: AutoApplyStartRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> AutoApplyBatchResponse:
+    try:
+        batch = start_sequential_auto_apply_batch(
+            db,
+            user=current_user,
+            job_ids=payload.job_ids,
+            authorized_by_user=payload.authorized_by_user,
+            background=payload.background,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return _to_batch_resp(batch)
+
+
+@router.post("/auto-apply/batches/{batch_id}/control", response_model=AutoApplyBatchResponse)
+def control_auto_apply(
+    batch_id: str,
+    payload: AutoApplyControlRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> AutoApplyBatchResponse:
+    try:
+        batch = control_auto_apply_batch(
+            db, user=current_user, batch_id=batch_id, action=payload.action
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return _to_batch_resp(batch)
+
+
+@router.post("/auto-apply/retry-failed", response_model=AutoApplyBatchResponse)
+def retry_failed_apps(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> AutoApplyBatchResponse:
+    try:
+        batch = retry_failed_applications(db, user=current_user, background=False)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return _to_batch_resp(batch)
 
 
 @router.get("/applications", response_model=list[ApplicationResponse])
@@ -93,6 +197,8 @@ def get_applications(
     min_score: float | None = None,
     date_from: datetime | None = None,
     date_to: datetime | None = None,
+    only_already_applied: bool = False,
+    sort_dir: str = "desc",
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[ApplicationResponse]:
@@ -107,6 +213,8 @@ def get_applications(
         min_score=min_score,
         date_from=date_from,
         date_to=date_to,
+        only_already_applied=only_already_applied,
+        sort_dir=sort_dir,
     )
     return [_to_app_resp(a, r_title) for a, r_title in rows]
 
@@ -223,3 +331,57 @@ def remove_saved_profile_answer(
         delete_saved_answer(db, user_id=current_user.id, answer_id=answer_id)
     except LookupError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.get("/settings/user")
+def get_user_settings_api(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    row = get_or_create_user_settings(db, user_id=current_user.id)
+    return {
+        "notification_preferences": row.notification_preferences_json,
+        "auto_apply_preferences": row.auto_apply_preferences_json,
+        "other_settings": row.other_settings_json,
+    }
+
+
+@router.put("/settings/user")
+def put_user_settings_api(
+    payload: UserSettingsUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    row = update_user_settings(
+        db,
+        user=current_user,
+        notification_preferences=payload.notification_preferences,
+        auto_apply_preferences=payload.auto_apply_preferences,
+        other_settings=payload.other_settings,
+    )
+    return {
+        "notification_preferences": row.notification_preferences_json,
+        "auto_apply_preferences": row.auto_apply_preferences_json,
+        "other_settings": row.other_settings_json,
+    }
+
+
+@router.get("/settings/backup")
+def export_backup_api(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    return export_user_backup_bundle(db, user=current_user)
+
+
+@router.post("/settings/restore")
+def restore_backup_api(
+    bundle: dict,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    try:
+        restored = restore_user_backup_bundle(db, user=current_user, bundle=bundle)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return {"status": "restored", "counts": restored}

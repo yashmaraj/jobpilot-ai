@@ -9,6 +9,7 @@ from app.models.preference import PreferredLocation, PreferredRole
 from app.models.user import User
 from app.schemas.preference import (
     DurationPreferenceUpdate,
+    ExtendedJobPreferencesUpdate,
     LocationPreferenceCreate,
     LocationPreferenceResponse,
     LocationPreferenceUpdate,
@@ -27,6 +28,7 @@ from app.services.preference_service import (
     list_user_roles,
     save_complete_three_question_setup,
     set_search_duration,
+    update_extended_preferences,
     update_user_location,
     upsert_user_roles,
 )
@@ -71,6 +73,11 @@ def get_preferences_summary(
         roles=[_to_role_resp(r) for r in roles],
         ai_suggested_roles=suggestions,
         search_duration_days=pref.search_duration_days,
+        experience_level=pref.experience_level,
+        preferred_work_modes=pref.preferred_work_modes_json or [],
+        employment_types=pref.employment_types_json or [],
+        salary_expectation=pref.salary_expectation,
+        preferred_skills=pref.preferred_skills_json or [],
         setup_completed=pref.setup_completed,
         ready_for_workflow=pref.setup_completed,
     )
@@ -90,9 +97,33 @@ def submit_three_question_setup(
             locations=[loc.model_dump() for loc in payload.locations],
             roles=[r.model_dump() for r in payload.roles],
             search_duration_days=payload.search_duration_days,
+            experience_level=payload.experience_level,
+            preferred_work_modes=list(payload.preferred_work_modes),
+            employment_types=payload.employment_types,
+            salary_expectation=payload.salary_expectation,
+            preferred_skills=payload.preferred_skills,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return get_preferences_summary(current_user=current_user, db=db)
+
+
+@router.put("/extended", response_model=PreferencesSummaryResponse)
+def put_extended_preferences(
+    payload: ExtendedJobPreferencesUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> PreferencesSummaryResponse:
+    """Update Experience Level, Work Modes, Employment Type, Expected Salary, and Preferred Skills."""
+    update_extended_preferences(
+        db,
+        user_id=current_user.id,
+        experience_level=payload.experience_level,
+        preferred_work_modes=list(payload.preferred_work_modes) if payload.preferred_work_modes is not None else None,
+        employment_types=payload.employment_types,
+        salary_expectation=payload.salary_expectation,
+        preferred_skills=payload.preferred_skills,
+    )
     return get_preferences_summary(current_user=current_user, db=db)
 
 

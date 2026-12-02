@@ -15,6 +15,8 @@ class JobSearchQuery:
     locations: list[str]
     work_modes: list[str]
     duration_days: int = 7
+    experience_level: str = "Fresher / Entry-Level"
+    employment_types: list[str] = field(default_factory=lambda: ["Full-time"])
     company_sources: list[dict] = field(default_factory=list)
 
 
@@ -30,6 +32,10 @@ class NormalizedJob:
     job_url: str
     apply_url: str
     apply_type: str = ApplyWorkflowType.EXTERNAL_ATS.value
+    source_tier: str = "primary"
+    source_rank: int = 6
+    employment_type: str = "Full-time"
+    required_skills: list[str] = field(default_factory=list)
     requirements_text: str | None = None
     salary_text: str | None = None
     experience_required: str | None = None
@@ -44,6 +50,9 @@ class ConnectorSearchResult:
     display_name: str
     support_level: str
     status: str  # ok | skipped_auth_required | unavailable | error
+    source_tier: str = "primary"
+    source_rank: int = 6
+    search_url: str | None = None
     jobs: list[NormalizedJob] = field(default_factory=list)
     note: str = ""
 
@@ -110,6 +119,15 @@ def is_within_duration_and_active(
         if posted < cutoff:
             return False
     return True
+
+
+def infer_employment_type(title: str, description: str = "") -> str:
+    combined = f"{title} {(description or '')[:500]}".lower()
+    if re.search(r"\b(intern|internship|trainee)\b", combined):
+        return "Internship"
+    if re.search(r"\b(contract|freelance|consultant|part[- ]time)\b", combined):
+        return "Contract"
+    return "Full-time"
 
 
 def strip_html(raw_html: str) -> str:

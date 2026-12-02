@@ -17,7 +17,13 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
-from app.core.enums import ApplicationStatus, MissingInfoStatus, SearchRunStatus
+from app.core.enums import (
+    ApplicationStatus,
+    AutoApplyBatchStatus,
+    MissingInfoStatus,
+    SearchRunStatus,
+    SourceTier,
+)
 from app.models.user import new_uuid, utcnow
 
 
@@ -41,6 +47,7 @@ class SearchRun(Base):
     total_duplicates_skipped: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     total_matched: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     total_submitted: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    search_filters_json: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}", nullable=False)
     sources_summary_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
@@ -66,6 +73,10 @@ class DiscoveredJob(Base):
         String(36), ForeignKey("search_runs.id", ondelete="SET NULL"), nullable=True
     )
     portal_key: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    source_tier: Mapped[str] = mapped_column(
+        String(20), default=SourceTier.PRIMARY.value, server_default="primary", nullable=False, index=True
+    )
+    source_rank: Mapped[int] = mapped_column(Integer, default=6, server_default="6", nullable=False)
     external_job_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
     dedupe_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
 
@@ -73,14 +84,30 @@ class DiscoveredJob(Base):
     job_title: Mapped[str] = mapped_column(String(250), nullable=False, index=True)
     location: Mapped[str] = mapped_column(String(200), nullable=False)
     work_mode: Mapped[str] = mapped_column(String(30), default="unknown", nullable=False)
+    employment_type: Mapped[str] = mapped_column(
+        String(40), default="Full-time", server_default="Full-time", nullable=False
+    )
     salary_text: Mapped[str | None] = mapped_column(String(150), nullable=True)
     experience_required: Mapped[str | None] = mapped_column(String(120), nullable=True)
     description_text: Mapped[str] = mapped_column(Text, nullable=False)
     requirements_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    required_skills_json: Mapped[list] = mapped_column(JSON, default=list, server_default="[]", nullable=False)
 
     job_url: Mapped[str] = mapped_column(String(1000), nullable=False)
     apply_url: Mapped[str] = mapped_column(String(1000), nullable=False)
     apply_type: Mapped[str] = mapped_column(String(40), default="manual_only", nullable=False)
+    verification_status: Mapped[str] = mapped_column(
+        String(40), default="verified_active", server_default="verified_active", nullable=False
+    )
+    selected_for_apply: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0", nullable=False
+    )
+    duplicate_status: Mapped[str] = mapped_column(
+        String(40), default="unique", server_default="unique", nullable=False
+    )
+    duplicate_review_required: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0", nullable=False
+    )
 
     posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -168,6 +195,7 @@ class Application(Base):
     confirmation_screenshot_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
     submission_log_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
@@ -208,3 +236,96 @@ class MissingInfoRequest(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     application = relationship("Application", back_populates="missing_info_requests")
+
+
+class SavedJob(Base):
+    """Bookmarked / shortlisted jobs saved by the user for later review or Auto Apply."""
+
+    __tablename__ = "saved_jobs"
+    __table_args__ = (
+        UniqueConstraint("user_id", "job_id", name="uq_saved_jobs_user_job"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    job_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("discovered_jobs.id", ondelete="CASCADE"), nullable=False
+    )
+    saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user = relationship("User", back_populates="saved_jobs")
+    job = relationship("DiscoveredJob")
+
+
+class ApplicationAnswer(Base):
+    """Per-application and reusable answers stored encrypted at rest."""
+
+    __tablename__ = "application_answers"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    application_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("applications.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    question_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    question: Mapped[str] = mapped_column(String(500), nullable=False)
+    answer_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class AutoApplyBatch(Base):
+    """Tracks real sequential Auto Apply execution with live progress, Pause, Resume, and Stop."""
+
+    __tablename__ = "auto_apply_batches"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[str] = mapped_column(
+        String(30), default=AutoApplyBatchStatus.RUNNING.value, nullable=False, index=True
+    )
+    authorized_by_user: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    selected_job_ids_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    total_selected: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    completed_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    failed_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    requires_input_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    skipped_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    current_job_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    current_job_label: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    user = relationship("User", back_populates="auto_apply_batches")
+
+
+class AutoApplyLog(Base):
+    """Detailed per-job sequential execution audit logs during Auto Apply."""
+
+    __tablename__ = "auto_apply_logs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    batch_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("auto_apply_batches.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    application_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("applications.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    job_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("discovered_jobs.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    action: Mapped[str] = mapped_column(String(120), nullable=False)
+    execution_status: Mapped[str] = mapped_column(String(40), nullable=False)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

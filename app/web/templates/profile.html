@@ -3,20 +3,20 @@
 {% block content %}
 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
   <div>
-    <h1 class="text-2xl font-bold text-slate-900">Structured Candidate Profile</h1>
-    <p class="text-sm text-slate-500 mt-1">Extracted directly from your uploaded resumes without fabrication.</p>
+    <h1 class="text-2xl font-bold text-slate-900">AI Candidate Profile</h1>
+    <p class="text-sm text-slate-500 mt-1">Accurately extracted from your active resume. Missing fields show "Not Available" and are never invented.</p>
   </div>
   {% if resumes %}
   <form method="post" action="/profile/parse" class="flex items-center gap-2">
     <select name="resume_id" class="px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white">
       {% for r in resumes %}
       <option value="{{ r.id }}" {% if selected_resume and r.id == selected_resume.id %}selected{% endif %}>
-        {{ r.title }} ({{ r.file_type|upper }})
+        {{ r.title }} ({{ r.file_type|upper }}){% if r.is_primary %} ★{% endif %}
       </option>
       {% endfor %}
     </select>
     <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium">
-      Parse / Re-parse
+      Re-parse & Sync
     </button>
   </form>
   {% endif %}
@@ -34,44 +34,77 @@
   <div class="lg:col-span-2 space-y-6">
     <form method="post" action="/profile/{{ profile.id }}/update" class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
       <div class="flex items-center justify-between">
-        <h2 class="text-base font-semibold text-slate-900">Personal & Summary Details</h2>
-        <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium">
-          Save Edits
+        <h2 class="text-base font-semibold text-slate-900">Verified Candidate Details (Editable)</h2>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">
+          Save Corrected Profile
         </button>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
         <div>
           <label class="block text-xs font-medium text-slate-500 mb-1">Full Name</label>
-          <input type="text" name="full_name" value="{{ profile.full_name or '' }}" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          <input type="text" name="full_name" value="{{ profile.full_name or '' }}" placeholder="Not Available" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-500 mb-1">Email</label>
-          <input type="email" name="email" value="{{ profile.email or '' }}" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          <label class="block text-xs font-medium text-slate-500 mb-1">Email Address</label>
+          <input type="email" name="email" value="{{ profile.email or '' }}" placeholder="Not Available" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-500 mb-1">Phone</label>
-          <input type="text" name="phone" value="{{ profile.phone or '' }}" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          <label class="block text-xs font-medium text-slate-500 mb-1">Phone Number</label>
+          <input type="text" name="phone" value="{{ profile.phone or '' }}" placeholder="Not Available" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
         </div>
         <div>
           <label class="block text-xs font-medium text-slate-500 mb-1">Current Location</label>
-          <input type="text" name="location" value="{{ profile.location or '' }}" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          <input type="text" name="location" value="{{ profile.location or '' }}" placeholder="Not Available" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-500 mb-1">Headline</label>
-          <input type="text" name="headline" value="{{ profile.headline or '' }}" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          <label class="block text-xs font-medium text-slate-500 mb-1">Current Job Title</label>
+          <input type="text" name="current_job_title" value="{{ profile.current_job_title or '' }}" placeholder="Not Available" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-500 mb-1">Total Experience (Years)</label>
-          <input type="number" step="0.5" min="0" name="total_experience_years" value="{{ profile.total_experience_years }}" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          <label class="block text-xs font-medium text-slate-500 mb-1">Years of Experience</label>
+          <input type="number" step="0.1" min="0" name="total_experience_years" value="{{ profile.total_experience_years }}" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">College / University</label>
+          <input type="text" name="college" value="{{ profile.college or '' }}" placeholder="Not Available" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Graduation Year</label>
+          <input type="text" name="graduation_year" value="{{ profile.graduation_year or '' }}" placeholder="Not Available" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
         </div>
       </div>
+
       <div>
-        <label class="block text-xs font-medium text-slate-500 mb-1">Summary</label>
-        <textarea name="summary" rows="3" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm">{{ profile.summary or '' }}</textarea>
+        <label class="block text-xs font-medium text-slate-500 mb-1">Professional Summary</label>
+        <textarea name="summary" rows="3" placeholder="Not Available" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm">{{ profile.summary or '' }}</textarea>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Programming Languages (comma-separated)</label>
+          <input type="text" name="programming_languages_csv" value="{{ (profile.programming_languages_json or [])|join(', ') }}" placeholder="Not Available" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Frameworks & Libraries</label>
+          <input type="text" name="frameworks_csv" value="{{ (profile.frameworks_json or [])|join(', ') }}" placeholder="Not Available" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Tools & Technologies</label>
+          <input type="text" name="tools_csv" value="{{ (profile.tools_json or [])|join(', ') }}" placeholder="Not Available" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Spoken Languages</label>
+          <input type="text" name="spoken_languages_csv" value="{{ (profile.spoken_languages_json or [])|join(', ') }}" placeholder="Not Available" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-500 mb-1">All Skills (comma-separated)</label>
+        <input type="text" name="skills_csv" value="{{ (profile.skills_json or [])|join(', ') }}" placeholder="Not Available" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
       </div>
       <div>
-        <label class="block text-xs font-medium text-slate-500 mb-1">Skills (comma-separated)</label>
-        <input type="text" name="skills_csv" value="{{ (profile.skills_json or [])|join(', ') }}" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+        <label class="block text-xs font-medium text-slate-500 mb-1">Certifications (comma-separated)</label>
+        <input type="text" name="certifications_csv" value="{{ (profile.certifications_json or [])|join(', ') }}" placeholder="Not Available" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
       </div>
     </form>
 
@@ -82,23 +115,25 @@
         {% for exp in profile.experience_json %}
         <div class="border-l-2 border-indigo-200 pl-3.5">
           <div class="font-medium text-sm text-slate-900">{{ exp.title }} {% if exp.company %}· <span class="text-slate-600">{{ exp.company }}</span>{% endif %}</div>
-          {% if exp.duration %}<div class="text-xs text-slate-500">{{ exp.duration }}</div>{% endif %}
+          <div class="text-xs text-slate-500">{{ exp.duration or 'Not Available' }}</div>
           {% if exp.highlights %}
           <ul class="mt-1 list-disc list-inside text-xs text-slate-600 space-y-0.5">
-            {% for h in exp.highlights[:4] %}<li>{{ h }}</li>{% endfor %}
+            {% for h in exp.highlights[:5] %}<li>{{ h }}</li>{% endfor %}
           </ul>
           {% endif %}
         </div>
         {% endfor %}
       </div>
       {% else %}
-      <p class="text-xs text-slate-500">No work experience entries detected in this resume.</p>
+      <p class="text-xs text-slate-500">Not Available</p>
       {% endif %}
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
       <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
         <h2 class="text-base font-semibold text-slate-900 mb-3">Education</h2>
+        <div class="text-xs text-slate-600 mb-2"><strong>College / University:</strong> {{ profile.college or 'Not Available' }}</div>
+        <div class="text-xs text-slate-600 mb-3"><strong>Graduation Year:</strong> {{ profile.graduation_year or 'Not Available' }}</div>
         {% if profile.education_json %}
         <ul class="space-y-2 text-xs text-slate-700">
           {% for edu in profile.education_json %}
@@ -106,43 +141,49 @@
           {% endfor %}
         </ul>
         {% else %}
-        <p class="text-xs text-slate-500">No education entries extracted.</p>
+        <p class="text-xs text-slate-500">Not Available</p>
         {% endif %}
       </div>
+
       <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
         <h2 class="text-base font-semibold text-slate-900 mb-3">Projects & Certifications</h2>
         {% for proj in profile.projects_json or [] %}
         <div class="text-xs mb-2 p-2.5 rounded-lg bg-slate-50">
           <div class="font-semibold text-slate-800">{{ proj.name }}</div>
-          <div class="text-slate-600 mt-0.5">{{ proj.description[:140] }}</div>
+          <div class="text-slate-600 mt-0.5">{{ proj.description or 'Not Available' }}</div>
         </div>
+        {% else %}
+        <p class="text-xs text-slate-500 mb-2">Projects: Not Available</p>
         {% endfor %}
-        {% for cert in profile.certifications_json or [] %}
-        <div class="text-xs text-slate-700 mt-1">• {{ cert }}</div>
-        {% endfor %}
-        {% if not profile.projects_json and not profile.certifications_json %}
-        <p class="text-xs text-slate-500">No projects or certifications detected.</p>
-        {% endif %}
+        <div class="mt-3 pt-2 border-t border-slate-100">
+          <div class="text-xs font-semibold text-slate-700 mb-1">Certifications</div>
+          {% for cert in profile.certifications_json or [] %}
+          <div class="text-xs text-slate-700">• {{ cert }}</div>
+          {% else %}
+          <div class="text-xs text-slate-500">Not Available</div>
+          {% endfor %}
+        </div>
       </div>
     </div>
   </div>
 
   <div class="space-y-6">
-    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-      <h2 class="text-base font-semibold text-slate-900 mb-2">AI-Discovered Suitable Roles</h2>
-      <p class="text-xs text-slate-500 mb-3">Roles matched to your actual skills for Question 2 setup:</p>
-      <div class="flex flex-wrap gap-2">
-        {% for role in profile.suggested_roles_json or [] %}
-        <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-medium">{{ role }}</span>
-        {% endfor %}
-      </div>
+    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm text-xs space-y-2">
+      <h2 class="text-base font-semibold text-slate-900 mb-2">Profile Snapshot</h2>
+      <div><strong>Name:</strong> {{ profile.full_name or 'Not Available' }}</div>
+      <div><strong>Location:</strong> {{ profile.location or 'Not Available' }}</div>
+      <div><strong>Current Title:</strong> {{ profile.current_job_title or 'Not Available' }}</div>
+      <div><strong>Experience:</strong> {{ profile.total_experience_years }} yrs</div>
+      <div><strong>Spoken Languages:</strong> {{ (profile.spoken_languages_json or [])|join(', ') or 'Not Available' }}</div>
     </div>
 
     <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-      <h2 class="text-base font-semibold text-slate-900 mb-2">Extracted Skills ({{ (profile.skills_json or [])|length }})</h2>
-      <div class="flex flex-wrap gap-1.5">
-        {% for skill in profile.skills_json or [] %}
-        <span class="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-xs">{{ skill }}</span>
+      <h2 class="text-base font-semibold text-slate-900 mb-2">AI-Discovered Suitable Roles</h2>
+      <div class="flex flex-wrap gap-2">
+        {% for role in profile.suggested_roles_json or [] %}
+        <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-medium">{{ role }}</span>
+        {% else %}
+        <span class="text-xs text-slate-500">Not Available</span>
         {% endfor %}
       </div>
     </div>
@@ -156,14 +197,14 @@
         {% endfor %}
       </ul>
       {% else %}
-      <p class="text-xs text-slate-500">No GitHub, LinkedIn, or portfolio links detected.</p>
+      <p class="text-xs text-slate-500">Not Available</p>
       {% endif %}
     </div>
   </div>
 </div>
 {% else %}
 <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-600">
-  Upload a resume first on the <a href="/resumes" class="text-indigo-600 font-medium hover:underline">Resumes & Uploads</a> page to build your candidate profile.
+  Upload a resume first on the <a href="/resumes" class="text-indigo-600 font-medium hover:underline">Resume Upload</a> page to build your candidate profile.
 </div>
 {% endif %}
 {% endblock %}

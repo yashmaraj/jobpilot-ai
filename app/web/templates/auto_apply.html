@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}Auto Apply — JobPilot AI{% endblock %}
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Sequential Auto Apply</h1>
+    <p class="text-sm text-slate-500 mt-1">Processes one selected eligible job at a time with duplicate checks, missing-info prompts, and submission verification.</p>
+  </div>
+  <div class="flex items-center gap-2">
+    <form method="post" action="/auto-apply/retry-failed">
+      <button type="submit" class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold">
+        Retry Failed Jobs
+      </button>
+    </form>
+  </div>
+</div>
+
+{% if message %}
+<div class="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">{{ message }}</div>
+{% endif %}
+{% if error %}
+<div class="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">{{ error }}</div>
+{% endif %}
+
+<!-- Queue Metrics -->
+<div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-[11px] text-slate-500">Total Jobs Found</div>
+    <div class="text-xl font-bold text-slate-900 mt-1">{{ queue.total_jobs_found }}</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-[11px] text-slate-500">Selected Jobs</div>
+    <div class="text-xl font-bold text-indigo-600 mt-1">{{ queue.selected_jobs }}</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-[11px] text-slate-500">Eligible Jobs</div>
+    <div class="text-xl font-bold text-emerald-600 mt-1">{{ queue.eligible_jobs }}</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-[11px] text-slate-500">Already Applied</div>
+    <div class="text-xl font-bold text-slate-600 mt-1">{{ queue.already_applied_jobs }}</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-[11px] text-slate-500">Pending Applications</div>
+    <div class="text-xl font-bold text-amber-600 mt-1">{{ queue.pending_applications }}</div>
+  </div>
+</div>
+
+<!-- Live Sequential Progress & Controls -->
+{% if queue.latest_batch %}
+{% set b = queue.latest_batch %}
+{% set processed = b.completed_count + b.failed_count + b.requires_input_count + b.skipped_count %}
+{% set pct = ((processed / b.total_selected) * 100)|round(0)|int if b.total_selected > 0 else 0 %}
+<div class="bg-white rounded-2xl border border-slate-200 p-6 mb-6 shadow-sm" id="live-batch-card" data-batch-id="{{ b.id }}" data-batch-status="{{ b.status }}">
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+    <div>
+      <h2 class="text-base font-semibold text-slate-900">
+        Auto Apply Execution: <span class="uppercase text-indigo-600" id="batch-status-text">{{ b.status }}</span>
+      </h2>
+      <div class="text-xs text-slate-500 mt-0.5" id="batch-current-job">
+        {% if b.current_job_label %}Currently Processing: <strong>{{ b.current_job_label }}</strong>{% else %}Processed {{ processed }} of {{ b.total_selected }} selected job(s){% endif %}
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      {% if b.status == 'running' %}
+      <form method="post" action="/auto-apply/batches/{{ b.id }}/pause"><button type="submit" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold">Pause</button></form>
+      <form method="post" action="/auto-apply/batches/{{ b.id }}/stop"><button type="submit" class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold">Stop</button></form>
+      {% elif b.status == 'paused' %}
+      <form method="post" action="/auto-apply/batches/{{ b.id }}/resume"><button type="submit" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Resume</button></form>
+      <form method="post" action="/auto-apply/batches/{{ b.id }}/stop"><button type="submit" class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold">Stop</button></form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden mb-3">
+    <div id="batch-progress-bar" class="bg-indigo-600 h-3 transition-all" style="width: {{ pct }}%"></div>
+  </div>
+
+  <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+    <div class="p-2.5 rounded-lg bg-slate-50">Total Selected: <strong id="cnt-total">{{ b.total_selected }}</strong></div>
+    <div class="p-2.5 rounded-lg bg-emerald-50 text-emerald-800">Completed: <strong id="cnt-completed">{{ b.completed_count }}</strong></div>
+    <div class="p-2.5 rounded-lg bg-sky-50 text-sky-800">Pending: <strong id="cnt-pending">{{ [0, b.total_selected - processed]|max }}</strong></div>
+    <div class="p-2.5 rounded-lg bg-amber-50 text-amber-800">Requires Input: <strong id="cnt-input">{{ b.requires_input_count }}</strong></div>
+    <div class="p-2.5 rounded-lg bg-red-50 text-red-700">Failed: <strong id="cnt-failed">{{ b.failed_count }}</strong></div>
+  </div>
+</div>
+{% endif %}
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+  <!-- Selected Jobs Review & Start -->
+  <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-base font-semibold text-slate-900">Selected Jobs Ready for Auto Apply ({{ queue.selected_job_list|length }})</h2>
+      <a href="/search" class="text-xs text-indigo-600 hover:underline font-medium">Select More in Job Search →</a>
+    </div>
+
+    {% if queue.selected_job_list %}
+    <form method="post" action="/auto-apply/start" class="space-y-4">
+      <div class="divide-y divide-slate-200 border border-slate-200 rounded-xl max-h-80 overflow-y-auto">
+        {% for j in queue.selected_job_list %}
+        {% set m = queue.matches_by_job.get(j.id) %}
+        <div class="p-3.5 flex items-center justify-between gap-3 text-xs">
+          <div class="flex items-center gap-3">
+            <input type="checkbox" name="job_ids" value="{{ j.id }}" checked class="rounded border-slate-300" />
+            <div>
+              <div class="font-semibold text-slate-900">{{ j.job_title }} · {{ j.company_name }}</div>
+              <div class="text-slate-500">{{ j.location }} · {{ j.work_mode|title }} · {{ j.portal_key }}</div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-semibold text-indigo-600">{% if m %}{{ m.match_score|round(0)|int }}%{% else %}—{% endif %}</div>
+            <a href="{{ j.apply_url }}" target="_blank" class="text-slate-500 hover:underline">Open Form ↗</a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <label class="flex items-center gap-2 text-xs text-slate-700 bg-indigo-50/60 border border-indigo-200 p-3 rounded-xl">
+        <input type="checkbox" name="authorized_by_user" value="true" required class="rounded border-slate-300" />
+        <span><strong>Authorization Required:</strong> I authorize JobPilot AI to sequentially autofill and submit only verified, permitted applications above using my saved profile and resume.</span>
+      </label>
+
+      <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">
+        Start Sequential Auto Apply
+      </button>
+    </form>
+    {% else %}
+    <div class="p-8 text-center text-sm text-slate-500">
+      No jobs selected yet. Go to <a href="/search" class="text-indigo-600 font-medium hover:underline">Job Search</a>, check eligible jobs, and click <strong>Queue Selected for Auto Apply</strong>.
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Dynamic Missing Information Assistant -->
+  <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+    <h2 class="text-base font-semibold text-slate-900 mb-2">Dynamic Missing Information ({{ pending_requests|length }})</h2>
+    <p class="text-xs text-slate-500 mb-4">When forms ask questions not in your resume, answer once here to save & resume.</p>
+
+    {% if pending_requests %}
+    <div class="space-y-3 max-h-96 overflow-y-auto">
+      {% for req, app in pending_requests %}
+      <form method="post" action="/missing-info/{{ req.id }}/answer" class="p-3.5 rounded-xl bg-amber-50/50 border border-amber-200 space-y-2 text-xs">
+        <input type="hidden" name="redirect_to" value="/auto-apply" />
+        <div class="font-semibold text-slate-900">{{ req.question_text }}</div>
+        <div class="text-slate-500">{{ app.company_name }} · {{ app.job_title }}</div>
+        <input type="text" name="answer" required placeholder="Enter verified answer..." class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white" />
+        <label class="flex items-center gap-1.5 text-slate-700">
+          <input type="checkbox" name="save_to_profile" value="true" checked />
+          Save & reuse for future jobs
+        </label>
+        <button type="submit" class="w-full py-1.5 rounded-lg bg-slate-900 text-white font-medium">Save Answer & Resume</button>
+      </form>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-xs text-slate-500">No missing mandatory questions pending.</p>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Sequential Execution Logs -->
+<div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+  <h2 class="text-sm font-semibold text-slate-900 mb-3">Recent Auto Apply Execution Logs</h2>
+  {% if queue.recent_logs %}
+  <div class="space-y-1.5 text-xs max-h-56 overflow-y-auto">
+    {% for log in queue.recent_logs %}
+    <div class="flex flex-wrap items-center justify-between gap-2 p-2 rounded bg-slate-50">
+      <div>
+        <span class="font-semibold text-slate-800">{{ log.action }}</span>
+        <span class="ml-2 px-1.5 py-0.5 rounded bg-white border border-slate-200">{{ log.execution_status }}</span>
+        {% if log.error_message %}<span class="ml-2 text-slate-600">{{ log.error_message }}</span>{% endif %}
+      </div>
+      <span class="text-slate-400">{{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="text-xs text-slate-500">No Auto Apply execution logs yet.</p>
+  {% endif %}
+</div>
+
+<script>
+const card = document.getElementById('live-batch-card');
+if (card && card.dataset.batchStatus === 'running') {
+  const timer = setInterval(async () => {
+    try {
+      const resp = await fetch('/api/v1/auto-apply/queue');
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const b = data.latest_batch;
+      if (!b) return;
+      const done = b.completed_count + b.failed_count + b.requires_input_count + b.skipped_count;
+      const pct = b.total_selected > 0 ? Math.round((done / b.total_selected) * 100) : 0;
+      document.getElementById('batch-status-text').textContent = b.status.toUpperCase();
+      document.getElementById('batch-progress-bar').style.width = pct + '%';
+      document.getElementById('cnt-completed').textContent = b.completed_count;
+      document.getElementById('cnt-pending').textContent = Math.max(0, b.total_selected - done);
+      document.getElementById('cnt-input').textContent = b.requires_input_count;
+      document.getElementById('cnt-failed').textContent = b.failed_count;
+      if (b.current_job_label) {
+        document.getElementById('batch-current-job').innerHTML = 'Currently Processing: <strong>' + b.current_job_label + '</strong>';
+      }
+      if (b.status !== 'running') {
+        clearInterval(timer);
+        window.location.reload();
+      }
+    } catch (e) {}
+  }, 1500);
+}
+</script>
+{% endblock %}

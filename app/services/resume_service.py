@@ -38,12 +38,32 @@ def detect_resume_file_type(filename: str, content: bytes) -> str:
 
 
 def extract_raw_text(content: bytes, file_type: str) -> str:
-    """Extract clean plain text from PDF or DOCX bytes."""
+    """Extract clean plain text (plus embedded hyperlink URIs) from PDF or DOCX bytes."""
     if file_type == ResumeFileType.PDF.value:
         reader = PdfReader(io.BytesIO(content))
-        pages = [(page.extract_text() or "").strip() for page in reader.pages]
-        text = "\n\n".join(p for p in pages if p)
-        return text.strip()
+        pages: list[str] = []
+        uris: list[str] = []
+        for page in reader.pages:
+            page_text = (page.extract_text() or "").strip()
+            if page_text:
+                pages.append(page_text)
+            annots = page.get("/Annots") or []
+            for annot_ref in annots:
+                try:
+                    annot = annot_ref.get_object()
+                    action = annot.get("/A") or {}
+                    uri = action.get("/URI")
+                    if uri and isinstance(uri, str) and uri.startswith(("http://", "https://", "mailto:")):
+                        if not uri.startswith("mailto:") and uri not in uris:
+                            uris.append(uri)
+                except Exception:
+                    continue
+        text = "\n\n".join(pages).strip()
+        if uris:
+            missing_uris = [u for u in uris if u not in text]
+            if missing_uris:
+                text = f"{text}\n\nLinks: {' | '.join(missing_uris)}".strip()
+        return text
 
     if file_type == ResumeFileType.DOCX.value:
         doc = Document(io.BytesIO(content))

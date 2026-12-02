@@ -31,6 +31,17 @@ class JobPreference(Base):
         String(36), ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False
     )
     search_duration_days: Mapped[int] = mapped_column(Integer, default=7, nullable=False)
+    experience_level: Mapped[str] = mapped_column(
+        String(60), default="Fresher / Entry-Level", server_default="Fresher / Entry-Level", nullable=False
+    )
+    preferred_work_modes_json: Mapped[list] = mapped_column(
+        JSON, default=lambda: ["remote", "hybrid", "onsite"], server_default='["remote", "hybrid", "onsite"]', nullable=False
+    )
+    employment_types_json: Mapped[list] = mapped_column(
+        JSON, default=lambda: ["Full-time"], server_default='["Full-time"]', nullable=False
+    )
+    salary_expectation: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    preferred_skills_json: Mapped[list] = mapped_column(JSON, default=list, server_default="[]", nullable=False)
     setup_completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False

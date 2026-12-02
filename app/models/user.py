@@ -60,6 +60,14 @@ class User(Base):
     )
     applications = relationship("Application", back_populates="user", cascade="all, delete-orphan")
     audit_logs = relationship("AuditLog", back_populates="user", cascade="all, delete-orphan")
+    saved_jobs = relationship("SavedJob", back_populates="user", cascade="all, delete-orphan")
+    user_settings = relationship(
+        "UserSettings", back_populates="user", uselist=False, cascade="all, delete-orphan"
+    )
+    activity_logs = relationship("ActivityLog", back_populates="user", cascade="all, delete-orphan")
+    auto_apply_batches = relationship(
+        "AutoApplyBatch", back_populates="user", cascade="all, delete-orphan"
+    )
 
 
 class AutomationSettings(Base):
@@ -106,3 +114,44 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     user = relationship("User", back_populates="audit_logs")
+
+
+class UserSettings(Base):
+    """Centralized user preferences for notifications, auto-apply permissions, and UI controls."""
+
+    __tablename__ = "user_settings"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    notification_preferences_json: Mapped[dict] = mapped_column(
+        JSON, default=lambda: {"email_digest": False, "in_app_alerts": True, "missing_info_alerts": True},
+        nullable=False,
+    )
+    auto_apply_preferences_json: Mapped[dict] = mapped_column(
+        JSON, default=lambda: {"sequential_delay_sec": 1, "require_explicit_batch_auth": True},
+        nullable=False,
+    )
+    other_settings_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+    user = relationship("User", back_populates="user_settings")
+
+
+class ActivityLog(Base):
+    """High-level user-facing activity stream across all platform modules."""
+
+    __tablename__ = "activity_logs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    activity_type: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    activity_description: Mapped[str] = mapped_column(String(500), nullable=False)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user = relationship("User", back_populates="activity_logs")

@@ -7,10 +7,11 @@ from sqlalchemy.orm import Session
 
 from app.core.enums import ApplicationStatus, MissingInfoStatus
 from app.core.security import decrypt_sensitive_value, encrypt_sensitive_value
-from app.models.job import Application, MissingInfoRequest
+from app.models.job import Application, ApplicationAnswer, MissingInfoRequest
 from app.models.resume import CandidateAnswer
 from app.models.user import User
 from app.services.auth_service import record_audit_log
+from app.services.duplicate_service import record_activity
 from app.services.profile_service import get_or_create_automation_settings
 
 
@@ -154,6 +155,16 @@ def answer_missing_info_request(
     req.status = MissingInfoStatus.ANSWERED.value
     req.resolved_at = now
 
+    db.add(
+        ApplicationAnswer(
+            user_id=user.id,
+            application_id=req.application_id,
+            question_key=req.field_key,
+            question=req.question_text,
+            answer_encrypted=encrypted,
+        )
+    )
+
     if save_to_profile:
         existing_ans = db.scalar(
             select(CandidateAnswer).where(
@@ -231,6 +242,12 @@ def answer_missing_info_request(
         entity_type="missing_info_request",
         entity_id=req.id,
         details={"field_key": req.field_key, "saved_to_profile": save_to_profile},
+    )
+    record_activity(
+        db,
+        user_id=user.id,
+        activity_type="missing_info_answered",
+        description=f"Provided answer for '{req.question_text}' ({'saved for reuse' if save_to_profile else 'one-time'}).",
     )
     db.commit()
     db.refresh(req)

@@ -117,12 +117,19 @@ def parse_resume_to_profile(
     profile.phone = parsed.get("phone")
     profile.location = parsed.get("location")
     profile.headline = parsed.get("headline")
+    profile.current_job_title = parsed.get("current_job_title")
     profile.summary = parsed.get("summary")
     profile.total_experience_years = float(parsed.get("total_experience_years") or 0.0)
+    profile.college = parsed.get("college")
+    profile.graduation_year = parsed.get("graduation_year")
     profile.education_json = parsed.get("education") or []
     profile.experience_json = parsed.get("experience") or []
     profile.projects_json = parsed.get("projects") or []
     profile.skills_json = parsed.get("skills") or []
+    profile.programming_languages_json = parsed.get("programming_languages") or []
+    profile.frameworks_json = parsed.get("frameworks") or []
+    profile.tools_json = parsed.get("tools") or []
+    profile.spoken_languages_json = parsed.get("spoken_languages") or []
     profile.certifications_json = parsed.get("certifications") or []
     profile.links_json = parsed.get("links") or {}
     profile.suggested_roles_json = parsed.get("suggested_roles") or []
@@ -179,9 +186,16 @@ def update_user_profile(
         "phone": "phone",
         "location": "location",
         "headline": "headline",
+        "current_job_title": "current_job_title",
         "summary": "summary",
         "total_experience_years": "total_experience_years",
+        "college": "college",
+        "graduation_year": "graduation_year",
         "skills": "skills_json",
+        "programming_languages": "programming_languages_json",
+        "frameworks": "frameworks_json",
+        "tools": "tools_json",
+        "spoken_languages": "spoken_languages_json",
         "certifications": "certifications_json",
         "links": "links_json",
     }

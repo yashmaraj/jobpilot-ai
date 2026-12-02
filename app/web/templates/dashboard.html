@@ -1,16 +1,21 @@
 {% extends "base.html" %}
-{% block title %}Application Dashboard — JobPilot AI{% endblock %}
+{% block title %}Dashboard — JobPilot AI{% endblock %}
 {% block content %}
 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
   <div>
-    <h1 class="text-2xl font-bold text-slate-900">AI Job Application Dashboard</h1>
-    <p class="text-sm text-slate-500 mt-1">Discover, match, autofill, verify, and track every application from one place.</p>
+    <h1 class="text-2xl font-bold text-slate-900">Dashboard & Live Progress</h1>
+    <p class="text-sm text-slate-500 mt-1">Centralized overview across Resume Analysis, Job Search, Auto Apply, and Application Tracker.</p>
   </div>
-  <form method="post" action="/workflow/start">
-    <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm">
-      Start AI Job Search & Apply
-    </button>
-  </form>
+  <div class="flex flex-wrap gap-2.5">
+    <a href="/search" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium">
+      Search Jobs
+    </a>
+    <form method="post" action="/workflow/start">
+      <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm">
+        Start AI Job Search & Apply
+      </button>
+    </form>
+  </div>
 </div>
 
 {% if message %}
@@ -20,39 +25,73 @@
 <div class="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">{{ error }}</div>
 {% endif %}
 
-<!-- KPI Overview Cards -->
-<div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 mb-6">
+<!-- KPI Cards (Section 15) -->
+<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-6">
   <div class="bg-white rounded-xl border border-slate-200 p-4">
-    <div class="text-[11px] text-slate-500">Discovered</div>
-    <div class="text-xl font-bold text-slate-900 mt-1">{{ overview.total_jobs_discovered }}</div>
+    <div class="text-[11px] text-slate-500">Total Jobs Found</div>
+    <div class="text-2xl font-bold text-slate-900 mt-1">{{ overview.total_jobs_discovered }}</div>
   </div>
   <div class="bg-white rounded-xl border border-slate-200 p-4">
-    <div class="text-[11px] text-slate-500">Matching</div>
-    <div class="text-xl font-bold text-indigo-600 mt-1">{{ overview.total_matching_jobs }}</div>
+    <div class="text-[11px] text-slate-500">New Matching Jobs</div>
+    <div class="text-2xl font-bold text-indigo-600 mt-1">{{ overview.total_matching_jobs }}</div>
   </div>
   <div class="bg-white rounded-xl border border-slate-200 p-4">
-    <div class="text-[11px] text-slate-500">Submitted</div>
-    <div class="text-xl font-bold text-emerald-600 mt-1">{{ overview.total_applications_submitted }}</div>
+    <div class="text-[11px] text-slate-500">Already Applied Jobs</div>
+    <div class="text-2xl font-bold text-slate-700 mt-1">{{ overview.already_applied_jobs }}</div>
   </div>
   <div class="bg-white rounded-xl border border-slate-200 p-4">
-    <div class="text-[11px] text-slate-500">Pending / Approval</div>
-    <div class="text-xl font-bold text-sky-600 mt-1">{{ overview.applications_pending }}</div>
+    <div class="text-[11px] text-slate-500">Selected Jobs</div>
+    <div class="text-2xl font-bold text-sky-600 mt-1">{{ overview.selected_jobs }}</div>
   </div>
   <div class="bg-white rounded-xl border border-slate-200 p-4">
-    <div class="text-[11px] text-slate-500">Needs Input</div>
-    <div class="text-xl font-bold text-amber-600 mt-1">{{ overview.applications_requiring_input }}</div>
+    <div class="text-[11px] text-slate-500">Applications Submitted</div>
+    <div class="text-2xl font-bold text-emerald-600 mt-1">{{ overview.total_applications_submitted }}</div>
   </div>
   <div class="bg-white rounded-xl border border-slate-200 p-4">
-    <div class="text-[11px] text-slate-500">Failed</div>
-    <div class="text-xl font-bold text-red-600 mt-1">{{ overview.applications_failed }}</div>
+    <div class="text-[11px] text-slate-500">Pending Applications</div>
+    <div class="text-2xl font-bold text-amber-600 mt-1">{{ overview.applications_pending }}</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-[11px] text-slate-500">Failed Applications</div>
+    <div class="text-2xl font-bold text-red-600 mt-1">{{ overview.applications_failed }}</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-[11px] text-slate-500">Interviews</div>
+    <div class="text-2xl font-bold text-purple-600 mt-1">{{ overview.interviews }}</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-[11px] text-slate-500">Offers Received</div>
+    <div class="text-2xl font-bold text-emerald-700 mt-1">{{ overview.offers_received }}</div>
   </div>
   <div class="bg-white rounded-xl border border-slate-200 p-4">
     <div class="text-[11px] text-slate-500">Duplicates Skipped</div>
-    <div class="text-xl font-bold text-slate-600 mt-1">{{ overview.duplicate_jobs_skipped }}</div>
+    <div class="text-2xl font-bold text-slate-600 mt-1">{{ overview.duplicate_jobs_skipped }}</div>
   </div>
 </div>
 
-<!-- Breakdown Analytics -->
+<!-- Live Auto Apply Status Bar (when a batch exists) -->
+{% if overview.latest_batch %}
+{% set b = overview.latest_batch %}
+{% set done = b.completed_count + b.failed_count + b.requires_input_count + b.skipped_count %}
+{% set pct = ((done / b.total_selected) * 100)|round(0)|int if b.total_selected > 0 else 0 %}
+<div class="bg-white rounded-2xl border border-slate-200 p-5 mb-6 shadow-sm">
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+    <div class="text-sm font-semibold text-slate-900">
+      Auto Apply Status: <span class="uppercase text-indigo-600">{{ b.status }}</span>
+      {% if b.current_job_label %} · Currently Processing: {{ b.current_job_label }}{% endif %}
+    </div>
+    <a href="/auto-apply" class="text-xs text-indigo-600 hover:underline font-medium">Open Auto Apply Controls →</a>
+  </div>
+  <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden mb-2">
+    <div class="bg-indigo-600 h-2.5" style="width: {{ pct }}%"></div>
+  </div>
+  <div class="text-xs text-slate-600">
+    Selected: {{ b.total_selected }} · Completed: {{ b.completed_count }} · Needs Input: {{ b.requires_input_count }} · Failed: {{ b.failed_count }}
+  </div>
+</div>
+{% endif %}
+
+<!-- Breakdowns -->
 <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6 text-xs">
   <div class="bg-white rounded-xl border border-slate-200 p-4">
     <div class="font-semibold text-slate-800 mb-2">Jobs by Location</div>
@@ -80,83 +119,26 @@
   </div>
 </div>
 
-<!-- Filter Bar -->
-<form method="get" action="/dashboard" class="bg-white rounded-2xl border border-slate-200 p-4 mb-6 grid grid-cols-2 md:grid-cols-6 gap-3 text-xs">
-  <input type="text" name="company" value="{{ filters.company or '' }}" placeholder="Company" class="px-3 py-2 rounded-lg border border-slate-300" />
-  <input type="text" name="role" value="{{ filters.role or '' }}" placeholder="Role" class="px-3 py-2 rounded-lg border border-slate-300" />
-  <input type="text" name="location" value="{{ filters.location or '' }}" placeholder="Location" class="px-3 py-2 rounded-lg border border-slate-300" />
-  <input type="text" name="portal" value="{{ filters.portal or '' }}" placeholder="Portal key" class="px-3 py-2 rounded-lg border border-slate-300" />
-  <select name="status" class="px-3 py-2 rounded-lg border border-slate-300 bg-white">
-    <option value="">All Statuses</option>
-    {% for st in all_statuses %}
-    <option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st }}</option>
-    {% endfor %}
-  </select>
-  <button type="submit" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium">Filter</button>
-</form>
-
-<!-- Application History Table -->
-<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-  <div class="px-6 py-4 border-b border-slate-200">
-    <h2 class="text-base font-semibold text-slate-900">Application History ({{ applications|length }})</h2>
+<!-- Recent Activity Feed -->
+<div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+  <div class="flex items-center justify-between mb-3">
+    <h2 class="text-base font-semibold text-slate-900">Recent Platform Activity</h2>
+    <a href="/tracker" class="text-xs text-indigo-600 hover:underline font-medium">View Full Application Tracker →</a>
   </div>
-  {% if applications %}
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-xs">
-      <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
-        <tr>
-          <th class="px-3 py-3 font-semibold">Company</th>
-          <th class="px-3 py-3 font-semibold">Job Title</th>
-          <th class="px-3 py-3 font-semibold">Location</th>
-          <th class="px-3 py-3 font-semibold">Work Mode</th>
-          <th class="px-3 py-3 font-semibold">Portal</th>
-          <th class="px-3 py-3 font-semibold">Score</th>
-          <th class="px-3 py-3 font-semibold">Posted</th>
-          <th class="px-3 py-3 font-semibold">Applied</th>
-          <th class="px-3 py-3 font-semibold">Status</th>
-          <th class="px-3 py-3 font-semibold">Resume</th>
-          <th class="px-3 py-3 font-semibold">Links & Actions</th>
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-slate-200">
-        {% for app, resume_title in applications %}
-        <tr class="hover:bg-slate-50">
-          <td class="px-3 py-3 font-medium text-slate-900">{{ app.company_name }}</td>
-          <td class="px-3 py-3 text-slate-800">{{ app.job_title }}</td>
-          <td class="px-3 py-3 text-slate-600">{{ app.location }}</td>
-          <td class="px-3 py-3 capitalize">{{ app.work_mode }}</td>
-          <td class="px-3 py-3">{{ app.portal_key }}</td>
-          <td class="px-3 py-3 font-semibold">{{ app.match_score|round(0)|int }}</td>
-          <td class="px-3 py-3 text-slate-500">{{ app.vacancy_posted_at.strftime('%Y-%m-%d') if app.vacancy_posted_at else '—' }}</td>
-          <td class="px-3 py-3 text-slate-500">{{ app.applied_at.strftime('%Y-%m-%d') if app.applied_at else '—' }}</td>
-          <td class="px-3 py-3">
-            <span class="px-2 py-0.5 rounded-full text-[11px] font-medium
-              {% if app.status == 'Submitted' %}bg-emerald-100 text-emerald-800
-              {% elif app.status == 'Missing Information' %}bg-amber-100 text-amber-800
-              {% elif app.status == 'Awaiting User Approval' %}bg-indigo-100 text-indigo-800
-              {% elif app.status == 'Submission Failed' %}bg-red-100 text-red-700
-              {% else %}bg-slate-100 text-slate-700{% endif %}">
-              {{ app.status }}
-            </span>
-          </td>
-          <td class="px-3 py-3 text-slate-600">{{ resume_title or 'Primary' }}</td>
-          <td class="px-3 py-3 space-x-2 whitespace-nowrap">
-            <a href="{{ app.job_url }}" target="_blank" class="text-indigo-600 hover:underline">Job</a>
-            {% if app.status in ('Awaiting User Approval', 'Ready to Apply') %}
-            <form method="post" action="/applications/{{ app.id }}/approve" class="inline">
-              <button type="submit" class="px-2 py-1 rounded bg-indigo-600 text-white text-[11px]">Approve & Submit</button>
-            </form>
-            {% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  {% if overview.recent_activities %}
+  <div class="divide-y divide-slate-100 text-xs">
+    {% for act in overview.recent_activities %}
+    <div class="py-2.5 flex items-center justify-between gap-3">
+      <div>
+        <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium mr-2">{{ act.activity_type }}</span>
+        <span class="text-slate-700">{{ act.activity_description }}</span>
+      </div>
+      <span class="text-slate-400 shrink-0">{{ act.timestamp.strftime('%Y-%m-%d %H:%M') }}</span>
+    </div>
+    {% endfor %}
   </div>
   {% else %}
-  <div class="p-10 text-center text-sm text-slate-500">
-    No application records yet. Click <strong>Start AI Job Search & Apply</strong> to begin.
-  </div>
+  <p class="text-xs text-slate-500">No activity recorded yet. Start by reviewing your <a href="/profile" class="text-indigo-600 hover:underline">Candidate Profile</a> and <a href="/preferences" class="text-indigo-600 hover:underline">Job Preferences</a>.</p>
   {% endif %}
 </div>
 {% endblock %}

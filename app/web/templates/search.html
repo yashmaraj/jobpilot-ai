@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Job Search & Portals — JobPilot AI{% endblock %}
+{% block title %}Job Search — JobPilot AI{% endblock %}
 {% block content %}
 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
   <div>
-    <h1 class="text-2xl font-bold text-slate-900">Job Search & Portal Connectors</h1>
-    <p class="text-sm text-slate-500 mt-1">Multi-source job discovery across supported ATS APIs, company career pages, and public feeds.</p>
+    <h1 class="text-2xl font-bold text-slate-900">Job Search & Unified Results</h1>
+    <p class="text-sm text-slate-500 mt-1">Searches the 6 Primary Sources first in exact order, then Secondary portals, with AI Match Scores & Duplicate Detection.</p>
   </div>
   <form method="post" action="/search/run">
     <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm">
-      Run Job Discovery
+      Search All Sources Now
     </button>
   </form>
 </div>
@@ -20,108 +20,179 @@
 <div class="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">{{ error }}</div>
 {% endif %}
 
+<!-- Primary 6 & Secondary Source Order Diagnostics -->
 {% if latest_run %}
 <div class="bg-white rounded-2xl border border-slate-200 p-5 mb-6 shadow-sm">
-  <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
-    <h2 class="text-sm font-semibold text-slate-900">Latest Search Run ({{ latest_run.duration_days }}-Day Window)</h2>
-    <span class="text-xs text-slate-500">New: <strong>{{ latest_run.total_discovered }}</strong> · Duplicates Skipped: <strong>{{ latest_run.total_duplicates_skipped }}</strong></span>
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+    <h2 class="text-sm font-semibold text-slate-900">Search Execution Order ({{ latest_run.duration_days }}-Day Window)</h2>
+    <span class="text-xs text-slate-500">New Active: <strong>{{ latest_run.total_discovered }}</strong> · Duplicates Skipped: <strong>{{ latest_run.total_duplicates_skipped }}</strong></span>
   </div>
-  <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
     {% for key, info in (latest_run.sources_summary_json or {}).items() %}
-    <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-      <div class="font-semibold text-slate-800">{{ info.display_name }}</div>
-      <div class="text-slate-500 mt-0.5">{{ info.status }} · Found {{ info.discovered }}</div>
-      {% if info.note %}<div class="text-slate-400 mt-0.5 truncate" title="{{ info.note }}">{{ info.note }}</div>{% endif %}
+    <div class="p-2.5 rounded-lg border {% if info.source_tier == 'primary' %}bg-indigo-50/40 border-indigo-200{% else %}bg-slate-50 border-slate-200{% endif %}">
+      <div class="flex items-center justify-between gap-1">
+        <span class="font-semibold text-slate-900">
+          {% if info.source_tier == 'primary' %}Primary #{{ info.source_rank }} · {% else %}Secondary · {% endif %}{{ info.display_name }}
+        </span>
+        <span class="text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200">{{ info.discovered }} found</span>
+      </div>
+      {% if info.note %}<div class="text-slate-500 mt-1 truncate" title="{{ info.note }}">{{ info.note }}</div>{% endif %}
+      {% if info.search_url %}
+      <a href="{{ info.search_url }}" target="_blank" class="inline-block mt-1 text-indigo-600 hover:underline font-medium">Open Portal Search ↗</a>
+      {% endif %}
     </div>
     {% endfor %}
   </div>
 </div>
 {% endif %}
 
-<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-  <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-    <h2 class="text-base font-semibold text-slate-900 mb-3">Configured Company Career Pages & ATS Boards ({{ company_sources|length }})</h2>
-    <form method="post" action="/search/companies/add" class="grid grid-cols-1 sm:grid-cols-5 gap-2.5 mb-4 pb-4 border-b border-slate-100">
+<!-- Official Company Career Websites + Direct Posting Importer -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+  <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+    <h2 class="text-sm font-semibold text-slate-900 mb-3">Official Company Career Websites (Primary #6)</h2>
+    <form method="post" action="/search/companies/add" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3">
       <input type="text" name="company_name" required placeholder="Company Name" class="px-3 py-2 rounded-lg border border-slate-300 text-xs" />
       <select name="ats_type" class="px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white">
-        <option value="greenhouse">Greenhouse</option>
-        <option value="lever">Lever</option>
-        <option value="ashby">Ashby</option>
+        <option value="greenhouse">Greenhouse ATS</option>
+        <option value="lever">Lever ATS</option>
+        <option value="ashby">Ashby ATS</option>
         <option value="smartrecruiters">SmartRecruiters</option>
-        <option value="custom">Custom Career URL (JSON-LD)</option>
+        <option value="custom">Official Career Page (JSON-LD)</option>
       </select>
-      <input type="text" name="board_token" placeholder="Board Token (if ATS)" class="px-3 py-2 rounded-lg border border-slate-300 text-xs" />
-      <input type="url" name="career_url" required placeholder="https://..." class="px-3 py-2 rounded-lg border border-slate-300 text-xs" />
-      <button type="submit" class="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium">Add Company</button>
+      <input type="text" name="board_token" placeholder="Board Token (e.g. anthropic)" class="px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+      <input type="url" name="career_url" required placeholder="https://company.com/careers" class="px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+      <button type="submit" class="sm:col-span-2 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium">Add Company Career Website</button>
     </form>
-    <div class="space-y-2 max-h-64 overflow-y-auto">
+    <div class="space-y-1.5 max-h-36 overflow-y-auto text-xs">
       {% for src in company_sources %}
-      <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 text-xs">
-        <div>
-          <span class="font-semibold text-slate-900">{{ src.company_name }}</span>
-          <span class="ml-1.5 px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 uppercase text-[10px]">{{ src.ats_type }}</span>
-          <a href="{{ src.career_url }}" target="_blank" class="ml-2 text-slate-500 hover:underline">{{ src.career_url }}</a>
-        </div>
+      <div class="flex items-center justify-between p-2 rounded-lg bg-slate-50">
+        <div><span class="font-medium">{{ src.company_name }}</span> <span class="text-slate-400">({{ src.ats_type }})</span></div>
         {% if src.user_id %}
-        <form method="post" action="/search/companies/{{ src.id }}/delete">
-          <button type="submit" class="text-red-600 hover:underline">Remove</button>
-        </form>
-        {% else %}
-        <span class="text-slate-400">Default</span>
-        {% endif %}
+        <form method="post" action="/search/companies/{{ src.id }}/delete"><button type="submit" class="text-red-600 hover:underline">Remove</button></form>
+        {% else %}<span class="text-slate-400">Verified</span>{% endif %}
       </div>
       {% endfor %}
     </div>
   </div>
 
-  <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-    <h2 class="text-base font-semibold text-slate-900 mb-3">Portal Capability Status</h2>
-    <div class="space-y-2 max-h-72 overflow-y-auto text-xs">
-      {% for p in portals %}
-      <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-        <div class="flex items-center justify-between gap-2">
-          <span class="font-semibold text-slate-900">{{ p.display_name }}</span>
-          {% if p.support_level in ('api_supported', 'permitted_automation') %}
-          <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-medium">Supported</span>
-          {% elif p.support_level == 'unavailable' %}
-          <span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-medium">Unavailable</span>
-          {% else %}
-          <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-medium">Manual / Auth</span>
-          {% endif %}
-        </div>
-        {% if p.notes %}<div class="text-slate-500 mt-1">{{ p.notes }}</div>{% endif %}
-      </div>
-      {% endfor %}
-    </div>
+  <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+    <h2 class="text-sm font-semibold text-slate-900 mb-3">Import Verified Posting URL (Naukri / Indeed / LinkedIn / Company)</h2>
+    <form method="post" action="/search/import-url" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+      <input type="url" name="job_url" required placeholder="Direct Job Posting URL" class="sm:col-span-2 px-3 py-2 rounded-lg border border-slate-300" />
+      <input type="text" name="company_name" required placeholder="Company Name" class="px-3 py-2 rounded-lg border border-slate-300" />
+      <input type="text" name="job_title" required placeholder="Job Title" class="px-3 py-2 rounded-lg border border-slate-300" />
+      <select name="portal_key" class="px-3 py-2 rounded-lg border border-slate-300 bg-white">
+        <option value="naukri">Naukri (Primary #1)</option>
+        <option value="indeed">Indeed (Primary #2)</option>
+        <option value="wellfound">Wellfound (Primary #3)</option>
+        <option value="ziprecruiter">ZipRecruiter (Primary #4)</option>
+        <option value="linkedin">LinkedIn (Primary #5)</option>
+        <option value="company_career_page">Official Company Site (Primary #6)</option>
+        <option value="foundit">Foundit (Secondary)</option>
+        <option value="instahyre">Instahyre (Secondary)</option>
+        <option value="internshala">Internshala (Secondary)</option>
+      </select>
+      <input type="text" name="location" placeholder="Location (e.g. Chennai)" class="px-3 py-2 rounded-lg border border-slate-300" />
+      <button type="submit" class="sm:col-span-2 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium">Add & Score Job Posting</button>
+    </form>
   </div>
 </div>
 
-<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-  <div class="px-6 py-4 border-b border-slate-200">
-    <h2 class="text-base font-semibold text-slate-900">Discovered Active Vacancies ({{ jobs|length }})</h2>
+<!-- Filter Bar -->
+<form method="get" action="/search" class="bg-white rounded-2xl border border-slate-200 p-4 mb-4 grid grid-cols-2 md:grid-cols-6 gap-2.5 text-xs">
+  <input type="text" name="q" value="{{ filters.q or '' }}" placeholder="Search company, role, location" class="px-3 py-2 rounded-lg border border-slate-300" />
+  <select name="source_tier" class="px-3 py-2 rounded-lg border border-slate-300 bg-white">
+    <option value="">All Tiers</option>
+    <option value="primary" {% if filters.source_tier == 'primary' %}selected{% endif %}>Primary (1–6)</option>
+    <option value="secondary" {% if filters.source_tier == 'secondary' %}selected{% endif %}>Secondary</option>
+  </select>
+  <select name="work_mode" class="px-3 py-2 rounded-lg border border-slate-300 bg-white">
+    <option value="">All Work Modes</option>
+    <option value="remote" {% if filters.work_mode == 'remote' %}selected{% endif %}>Remote</option>
+    <option value="hybrid" {% if filters.work_mode == 'hybrid' %}selected{% endif %}>Hybrid</option>
+    <option value="onsite" {% if filters.work_mode == 'onsite' %}selected{% endif %}>On-site</option>
+  </select>
+  <select name="sort_by" class="px-3 py-2 rounded-lg border border-slate-300 bg-white">
+    <option value="priority" {% if filters.sort_by == 'priority' %}selected{% endif %}>Sort: Primary First</option>
+    <option value="score" {% if filters.sort_by == 'score' %}selected{% endif %}>Sort: AI Match Score</option>
+    <option value="recent" {% if filters.sort_by == 'recent' %}selected{% endif %}>Sort: Most Recent</option>
+  </select>
+  <label class="inline-flex items-center gap-1.5 px-2 text-slate-700">
+    <input type="checkbox" name="hide_already_applied" value="true" {% if filters.hide_already_applied %}checked{% endif %} />
+    Hide Already Applied
+  </label>
+  <button type="submit" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium">Filter Results</button>
+</form>
+
+<!-- Unified Job Search Results Table -->
+<form method="post" action="/search/select-to-apply" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+  <div class="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+    <h2 class="text-base font-semibold text-slate-900">Unified Job Search Results ({{ rows|length }})</h2>
+    <div class="flex items-center gap-3">
+      <button type="button" onclick="toggleSelectAll(true)" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium hover:bg-slate-50">Select All Eligible</button>
+      <button type="button" onclick="toggleSelectAll(false)" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium hover:bg-slate-50">Clear</button>
+      <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+        Queue Selected for Auto Apply →
+      </button>
+    </div>
   </div>
-  {% if jobs %}
+
+  {% if rows %}
   <div class="overflow-x-auto">
     <table class="w-full text-left text-xs">
       <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
         <tr>
-          <th class="px-4 py-3 font-semibold">Company</th>
-          <th class="px-4 py-3 font-semibold">Job Title</th>
-          <th class="px-4 py-3 font-semibold">Location</th>
-          <th class="px-4 py-3 font-semibold">Mode</th>
-          <th class="px-4 py-3 font-semibold">Source</th>
-          <th class="px-4 py-3 font-semibold">Link</th>
+          <th class="px-3 py-3"><input type="checkbox" onclick="toggleSelectAll(this.checked)" /></th>
+          <th class="px-3 py-3 font-semibold">Company</th>
+          <th class="px-3 py-3 font-semibold">Job Title</th>
+          <th class="px-3 py-3 font-semibold">Experience</th>
+          <th class="px-3 py-3 font-semibold">Location</th>
+          <th class="px-3 py-3 font-semibold">Work Mode</th>
+          <th class="px-3 py-3 font-semibold">Type</th>
+          <th class="px-3 py-3 font-semibold">Salary</th>
+          <th class="px-3 py-3 font-semibold">Source</th>
+          <th class="px-3 py-3 font-semibold">URL</th>
+          <th class="px-3 py-3 font-semibold">AI Match</th>
+          <th class="px-3 py-3 font-semibold">Status</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-200">
-        {% for j in jobs %}
-        <tr class="hover:bg-slate-50">
-          <td class="px-4 py-3 font-medium text-slate-900">{{ j.company_name }}</td>
-          <td class="px-4 py-3 text-slate-800">{{ j.job_title }}</td>
-          <td class="px-4 py-3 text-slate-600">{{ j.location }}</td>
-          <td class="px-4 py-3 capitalize"><span class="px-2 py-0.5 rounded bg-slate-100">{{ j.work_mode }}</span></td>
-          <td class="px-4 py-3 text-slate-600">{{ j.portal_key }}</td>
-          <td class="px-4 py-3"><a href="{{ j.job_url }}" target="_blank" class="text-indigo-600 hover:underline font-medium">Open</a></td>
+        {% for row in rows %}
+        {% set j = row.job %}
+        {% set is_applied = (j.duplicate_status == 'already_applied') %}
+        <tr class="hover:bg-slate-50 {% if is_applied %}opacity-70 bg-slate-50/70{% endif %}">
+          <td class="px-3 py-3">
+            <input type="checkbox" name="job_ids" value="{{ j.id }}" class="job-chk" {% if j.selected_for_apply and not is_applied %}checked{% endif %} {% if is_applied %}disabled title="Already Applied — disabled"{% endif %} />
+          </td>
+          <td class="px-3 py-3 font-medium text-slate-900">{{ j.company_name }}</td>
+          <td class="px-3 py-3 text-slate-800">
+            {{ j.job_title }}
+            {% if j.duplicate_review_required %}
+            <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px]">Review Duplicate</span>
+            {% endif %}
+          </td>
+          <td class="px-3 py-3 text-slate-600">{{ j.experience_required or 'Not Available' }}</td>
+          <td class="px-3 py-3 text-slate-600">{{ j.location or 'Not Available' }}</td>
+          <td class="px-3 py-3 capitalize">{{ j.work_mode or 'Not Available' }}</td>
+          <td class="px-3 py-3">{{ j.employment_type or 'Not Available' }}</td>
+          <td class="px-3 py-3 text-slate-600">{{ j.salary_text or 'Not Available' }}</td>
+          <td class="px-3 py-3">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-medium {% if j.source_tier == 'primary' %}bg-indigo-100 text-indigo-800{% else %}bg-slate-100 text-slate-700{% endif %}">
+              {{ j.source_tier|title }} · {{ j.portal_key }}
+            </span>
+          </td>
+          <td class="px-3 py-3"><a href="{{ j.job_url }}" target="_blank" class="text-indigo-600 hover:underline font-medium">Open ↗</a></td>
+          <td class="px-3 py-3 font-semibold">
+            {% if row.match_score is not none %}{{ row.match_score|round(0)|int }}%{% else %}Not Available{% endif %}
+          </td>
+          <td class="px-3 py-3">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold
+              {% if is_applied %}bg-emerald-100 text-emerald-800
+              {% elif row.application_status in ('Failed', 'Submission Failed') %}bg-red-100 text-red-700
+              {% else %}bg-slate-100 text-slate-700{% endif %}">
+              {{ row.application_status }}
+            </span>
+          </td>
         </tr>
         {% endfor %}
       </tbody>
@@ -129,8 +200,14 @@
   </div>
   {% else %}
   <div class="p-10 text-center text-sm text-slate-500">
-    No vacancies discovered yet. Complete your 3-step preferences and click <strong>Run Job Discovery</strong>.
+    No matching jobs yet. Complete <a href="/preferences" class="text-indigo-600 font-medium hover:underline">Job Preferences</a> and click <strong>Search All Sources Now</strong>.
   </div>
   {% endif %}
-</div>
+</form>
+
+<script>
+function toggleSelectAll(state) {
+  document.querySelectorAll('.job-chk:not(:disabled)').forEach(el => { el.checked = state; });
+}
+</script>
 {% endblock %}

@@ -20,6 +20,8 @@ class RemotivePublicFeedConnector(BaseJobConnector):
     portal_key = "remotive_remoteok_public"
     display_name = "Public Remote & Tech Feeds"
     support_level = PortalSupportLevel.API_SUPPORTED.value
+    source_tier = "secondary"
+    source_rank = 20
 
     def search_jobs(self, query: JobSearchQuery) -> ConnectorSearchResult:
         # Only query remote public feeds if user accepts remote work (or hasn't restricted modes)
@@ -28,6 +30,8 @@ class RemotivePublicFeedConnector(BaseJobConnector):
                 portal_key=self.portal_key,
                 display_name=self.display_name,
                 support_level=self.support_level,
+                source_tier=self.source_tier,
+                source_rank=self.source_rank,
                 status="ok",
                 note="Skipped remote-only public feed because user did not select Remote work mode.",
             )
@@ -81,6 +85,8 @@ class RemotivePublicFeedConnector(BaseJobConnector):
                             job_url=url,
                             apply_url=url,
                             apply_type=ApplyWorkflowType.MANUAL_ONLY.value,
+                            source_tier=self.source_tier,
+                            source_rank=self.source_rank,
                             posted_at=posted_at,
                         )
                     )
@@ -92,6 +98,8 @@ class RemotivePublicFeedConnector(BaseJobConnector):
             portal_key=self.portal_key,
             display_name=self.display_name,
             support_level=self.support_level,
+            source_tier=self.source_tier,
+            source_rank=self.source_rank,
             status="ok",
             jobs=collected,
             note=note,

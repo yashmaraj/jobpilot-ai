@@ -64,12 +64,27 @@ class DurationPreferenceUpdate(BaseModel):
     search_duration_days: Literal[7, 14]
 
 
+class ExtendedJobPreferencesUpdate(BaseModel):
+    """Additional Job Preferences criteria: Experience Level, Work Mode, Employment Type, Salary, Skills."""
+
+    experience_level: str | None = Field(default=None, max_length=60)
+    preferred_work_modes: list[AllowedWorkMode] | None = None
+    employment_types: list[str] | None = None
+    salary_expectation: str | None = Field(default=None, max_length=120)
+    preferred_skills: list[str] | None = None
+
+
 class ThreeQuestionSetupRequest(BaseModel):
     """Complete 3-question setup payload submitted together or step-by-step."""
 
     locations: list[LocationPreferenceCreate] = Field(min_length=1)
     roles: list[RolePreferenceInput] = Field(min_length=1)
     search_duration_days: Literal[7, 14]
+    experience_level: str = "Fresher / Entry-Level"
+    preferred_work_modes: list[AllowedWorkMode] = Field(default_factory=lambda: ["remote", "hybrid", "onsite"])
+    employment_types: list[str] = Field(default_factory=lambda: ["Full-time"])
+    salary_expectation: str | None = None
+    preferred_skills: list[str] = Field(default_factory=list)
 
 
 class PreferencesSummaryResponse(BaseModel):
@@ -80,5 +95,10 @@ class PreferencesSummaryResponse(BaseModel):
     roles: list[RolePreferenceResponse]
     ai_suggested_roles: list[str]
     search_duration_days: int
+    experience_level: str
+    preferred_work_modes: list[str]
+    employment_types: list[str]
+    salary_expectation: str | None = None
+    preferred_skills: list[str]
     setup_completed: bool
     ready_for_workflow: bool

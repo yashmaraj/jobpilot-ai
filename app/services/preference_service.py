@@ -264,6 +264,34 @@ def set_search_duration(db: Session, *, user_id: str, search_duration_days: int)
     return pref
 
 
+def update_extended_preferences(
+    db: Session,
+    *,
+    user_id: str,
+    experience_level: str | None = None,
+    preferred_work_modes: list[str] | None = None,
+    employment_types: list[str] | None = None,
+    salary_expectation: str | None = None,
+    preferred_skills: list[str] | None = None,
+) -> JobPreference:
+    """Update Experience Level, Work Modes, Employment Type, Expected Salary, and Preferred Skills."""
+    pref = get_or_create_job_preference(db, user_id=user_id)
+    if experience_level is not None and experience_level.strip():
+        pref.experience_level = experience_level.strip()
+    if preferred_work_modes is not None:
+        pref.preferred_work_modes_json = list(dict.fromkeys(preferred_work_modes))
+    if employment_types is not None:
+        pref.employment_types_json = list(dict.fromkeys(e.strip() for e in employment_types if e.strip()))
+    if salary_expectation is not None:
+        pref.salary_expectation = salary_expectation.strip() or None
+    if preferred_skills is not None:
+        pref.preferred_skills_json = list(dict.fromkeys(s.strip() for s in preferred_skills if s.strip()))
+    _recompute_setup_completed(db, user_id=user_id)
+    db.commit()
+    db.refresh(pref)
+    return pref
+
+
 def save_complete_three_question_setup(
     db: Session,
     *,
@@ -271,6 +299,11 @@ def save_complete_three_question_setup(
     locations: list[dict],
     roles: list[dict],
     search_duration_days: int,
+    experience_level: str | None = None,
+    preferred_work_modes: list[str] | None = None,
+    employment_types: list[str] | None = None,
+    salary_expectation: str | None = None,
+    preferred_skills: list[str] | None = None,
 ) -> JobPreference:
     """Save all 3 initial preference answers atomically and mark setup complete."""
     if search_duration_days not in (7, 14):
@@ -312,6 +345,16 @@ def save_complete_three_question_setup(
 
     pref = get_or_create_job_preference(db, user_id=user.id)
     pref.search_duration_days = search_duration_days
+    if experience_level is not None and experience_level.strip():
+        pref.experience_level = experience_level.strip()
+    if preferred_work_modes is not None:
+        pref.preferred_work_modes_json = list(dict.fromkeys(preferred_work_modes))
+    if employment_types is not None:
+        pref.employment_types_json = list(dict.fromkeys(e.strip() for e in employment_types if e.strip()))
+    if salary_expectation is not None:
+        pref.salary_expectation = salary_expectation.strip() or None
+    if preferred_skills is not None:
+        pref.preferred_skills_json = list(dict.fromkeys(s.strip() for s in preferred_skills if s.strip()))
     pref.setup_completed = True
 
     record_audit_log(

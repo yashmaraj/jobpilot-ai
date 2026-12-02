@@ -15,12 +15,19 @@ class CandidateProfileResponse(BaseModel):
     phone: str | None = None
     location: str | None = None
     headline: str | None = None
+    current_job_title: str | None = None
     summary: str | None = None
     total_experience_years: float = 0.0
+    college: str | None = None
+    graduation_year: str | None = None
     education: list[dict[str, Any]] = Field(default_factory=list)
     experience: list[dict[str, Any]] = Field(default_factory=list)
     projects: list[dict[str, Any]] = Field(default_factory=list)
     skills: list[str] = Field(default_factory=list)
+    programming_languages: list[str] = Field(default_factory=list)
+    frameworks: list[str] = Field(default_factory=list)
+    tools: list[str] = Field(default_factory=list)
+    spoken_languages: list[str] = Field(default_factory=list)
     certifications: list[str] = Field(default_factory=list)
     links: dict[str, Any] = Field(default_factory=dict)
     suggested_roles: list[str] = Field(default_factory=list)
@@ -35,9 +42,16 @@ class CandidateProfileUpdateRequest(BaseModel):
     phone: str | None = Field(default=None, max_length=50)
     location: str | None = Field(default=None, max_length=150)
     headline: str | None = Field(default=None, max_length=255)
+    current_job_title: str | None = Field(default=None, max_length=200)
     summary: str | None = None
     total_experience_years: float | None = Field(default=None, ge=0.0, le=50.0)
+    college: str | None = Field(default=None, max_length=255)
+    graduation_year: str | None = Field(default=None, max_length=40)
     skills: list[str] | None = None
+    programming_languages: list[str] | None = None
+    frameworks: list[str] | None = None
+    tools: list[str] | None = None
+    spoken_languages: list[str] | None = None
     certifications: list[str] | None = None
     links: dict[str, Any] | None = None
 
